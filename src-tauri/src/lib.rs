@@ -1,5 +1,6 @@
 mod builds;
 mod campaign;
+mod charlog;
 mod game;
 mod hotkeys;
 mod item;
@@ -119,6 +120,18 @@ fn campaign_state(tracker: State<campaign::CampaignTracker>) -> campaign::Campai
     tracker.get()
 }
 
+/// Client.txt'den karakter istatistikleri (ilk çağrıda tüm log okunur,
+/// sonrakilerde sadece yeni satırlar).
+#[tauri::command]
+async fn character_stats(app: AppHandle) -> Result<charlog::CharStats, String> {
+    let configured = app.state::<SettingsState>().get().client_log_path;
+    tauri::async_runtime::spawn_blocking(move || {
+        charlog::stats(&app.state::<Arc<charlog::CharLogState>>(), &configured)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 fn hide_overlay(app: AppHandle) {
     overlay::hide(&app);
@@ -200,6 +213,7 @@ pub fn run() {
             app.manage(market::MarketState::default());
             app.manage(trade::account::ListingsCache::default());
             app.manage(campaign::CampaignTracker::new());
+            app.manage(Arc::new(charlog::CharLogState::default()));
             app.manage(Arc::new(route_widget::RouteState::load(&handle)));
             overlay::setup_route_widget(&handle);
             route_widget::spawn_hit_watcher(handle.clone());
@@ -228,6 +242,7 @@ pub fn run() {
             price_check,
             hide_overlay,
             campaign_state,
+            character_stats,
             build_popularity,
             account_listings,
             market,

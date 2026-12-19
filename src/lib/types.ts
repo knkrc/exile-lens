@@ -1,1 +1,1 @@
-export type Tab = "price" | "market" | "stash" | "builds" | "campaign" | "settings";
+export type Tab = "character" | "market" | "stash" | "builds" | "campaign" | "settings";

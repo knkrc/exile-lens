@@ -9,11 +9,12 @@ Rust ([Tauri 2](https://tauri.app)) arka uç + Svelte 5 arayüz.
 
 | Özellik | Durum |
 |---|---|
-| **Fiyat kontrolü:** oyunda item üzerinde `F2` (hızlı) / `Shift+F2` (detaylı, mod seçmeli) | ✅ v0.1 |
+| **Fiyat kontrolü:** oyunda item üzerinde `F2` (hızlı) / `Shift+F2` (detaylı, mod seçmeli); ayrı sekmesi yok, sadece oyun içinden | ✅ v0.1 |
 | Resmi trade API, otomatik league seçimi, poe.ninja kurlarıyla tahmini değer | ✅ v0.1 |
 | GGG istek limitlerine uyan sınırlayıcı (hesap/IP cezası önlenir) | ✅ v0.1 |
 | Türkçe / İngilizce arayüz | ✅ v0.1 |
 | Currency Exchange sekmesi: 14 kategoride ~680 item, güncel fiyat, 7 günlük değişim ve hacim (poe.ninja) | ✅ |
+| Karakter sekmesi: Client.txt'den XP/saat ve sonraki level tahmini, level geçmişi, act başına süre (zone/town/trial/hideout) ve ölümler, map geçmişi | ✅ |
 | Satıştaki itemlarım: trade ilanların tab ızgarasında, toplam değerle | ✅ |
 | Stash'in tamamı (PoE2 için GGG'nin stash API'si yok) | ⏸️ |
 | Kampanya rotası: Client.txt'den bölge takibi, 6 act + endgame rehberi, oyun üstü widget (Ctrl+Shift+R) | ✅ |
@@ -59,7 +60,7 @@ cargo test live_ -- --ignored --nocapture    # canlı trade API testi (ağ gerek
 ```
 src/                      Svelte arayüzü
   lib/components/         TitleBar, Sidebar, PriceResult, Icon
-  lib/pages/              Fiyat, Exchange, Merchant (satıştaki item'lar), Build'ler, Campaign, Ayarlar
+  lib/pages/              Karakter, Exchange, Merchant (satıştaki item'lar), Build'ler, Campaign, Ayarlar
   lib/campaign/           Rota verisi (route.json) ve canlı durum
   routes/+page.svelte     Ana pencere
   routes/overlay/         Oyun üstü fiyat paneli

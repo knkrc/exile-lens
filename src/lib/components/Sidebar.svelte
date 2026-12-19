@@ -3,10 +3,10 @@
   import { t, type Key } from "$lib/i18n";
 
   import type { Tab } from "$lib/types";
-  let { active = $bindable<Tab>("price") }: { active?: Tab } = $props();
+  let { active = $bindable<Tab>("character") }: { active?: Tab } = $props();
 
   const items: { id: Tab; icon: any; label: Key; soon?: boolean }[] = [
-    { id: "price", icon: "coins", label: "nav.price" },
+    { id: "character", icon: "user", label: "nav.character" },
     { id: "market", icon: "exchange", label: "nav.market" },
     { id: "stash", icon: "chest", label: "nav.stash" },
     { id: "builds", icon: "swords", label: "nav.builds" },

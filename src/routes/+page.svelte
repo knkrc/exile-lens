@@ -4,7 +4,7 @@
   import { listen } from "@tauri-apps/api/event";
   import TitleBar from "$lib/components/TitleBar.svelte";
   import Sidebar from "$lib/components/Sidebar.svelte";
-  import PricePage from "$lib/pages/PricePage.svelte";
+  import CharacterPage from "$lib/pages/CharacterPage.svelte";
   import SettingsPage from "$lib/pages/SettingsPage.svelte";
   import CampaignPage from "$lib/pages/CampaignPage.svelte";
   import BuildsPage from "$lib/pages/BuildsPage.svelte";
@@ -14,7 +14,7 @@
   import { api } from "$lib/api";
   import type { Tab } from "$lib/types";
 
-  let tab = $state<Tab>("price");
+  let tab = $state<Tab>("character");
   let gameActive = $state(false);
 
   onMount(() => {
@@ -35,8 +35,8 @@
     <main>
       {#key tab}
         <div class="view" in:fly={{ y: 14, duration: 340, delay: 90 }} out:fade={{ duration: 90 }}>
-          {#if tab === "price"}
-            <PricePage />
+          {#if tab === "character"}
+            <CharacterPage />
           {:else if tab === "market"}
             <MarketPage />
           {:else if tab === "stash"}

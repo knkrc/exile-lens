@@ -193,6 +193,7 @@ export const api = {
     }),
   hideOverlay: () => invoke<void>("hide_overlay"),
   campaignState: () => invoke<import("./campaign/route").CampaignState>("campaign_state"),
+  characterStats: () => invoke<CharStats>("character_stats"),
   buildPopularity: (force = false) => invoke<Popularity>("build_popularity", { force }),
   market: (force = false) => invoke<Market>("market", { force }),
   routeGetLayout: () => invoke<{ x: number | null; y: number | null; collapsed: boolean }>("route_get_layout"),
@@ -240,4 +241,76 @@ export function fmtAmount(n: number): string {
   if (n >= 100) return Math.round(n).toLocaleString();
   if (n >= 10) return n.toFixed(1).replace(/\.0$/, "");
   return n.toFixed(2).replace(/\.?0+$/, "");
+}
+
+// --- Karakter istatistikleri (Client.txt) ---------------------------------
+/** Saniye cinsinden süre dağılımı */
+export interface TimeSplit {
+  world: number;
+  town: number;
+  hideout: number;
+  trial: number;
+}
+export interface ZoneStat {
+  id: string;
+  name: string;
+  secs: number;
+  deaths: number;
+  visits: number;
+}
+export interface ActStat {
+  /** "1".."6" ya da interlude için "I1".. */
+  act: string;
+  time: TimeSplit;
+  deaths: number;
+  startLevel: number | null;
+  endLevel: number | null;
+  zones: ZoneStat[];
+}
+export interface LevelUp {
+  level: number;
+  /** Yerel duvar saati, UTC gibi saniye */
+  at: number;
+  /** O ana kadarki aktif oyun süresi (sn) */
+  play: number;
+  area: string | null;
+}
+export interface MapRun {
+  id: string;
+  name: string;
+  level: number;
+  started: number;
+  secs: number;
+  deaths: number;
+  charLevel: number;
+  levelsGained: number;
+}
+export interface Endgame {
+  maps: number;
+  hideout: number;
+  town: number;
+  other: number;
+  mapCount: number;
+  mapDeaths: number;
+}
+export interface Character {
+  name: string;
+  class: string;
+  level: number;
+  deaths: number;
+  firstSeen: number;
+  lastSeen: number;
+  play: number;
+  active: boolean;
+  campaign: TimeSplit;
+  campaignDone: number | null;
+  acts: ActStat[];
+  levels: LevelUp[];
+  endgame: Endgame;
+  maps: MapRun[];
+}
+export interface CharStats {
+  logPath: string | null;
+  logEnd: number;
+  characters: Character[];
 }
