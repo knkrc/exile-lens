@@ -115,7 +115,22 @@ pub fn show_route(app: &AppHandle) {
 }
 
 pub fn hide_route(app: &AppHandle) {
-    if let Some(win) = app.get_webview_window(ROUTE_LABEL) {
+    let Some(win) = app.get_webview_window(ROUTE_LABEL) else {
+        return;
+    };
+    // Widget doğrudan ShowWindow ile gösterildiği için Tauri onu hâlâ gizli
+    // sanıyor olabilir ve hide() hiçbir şey yapmayabilir; aynı yoldan gizle.
+    #[cfg(windows)]
+    if let Ok(h) = win.hwnd() {
+        use windows::Win32::UI::WindowsAndMessaging::{SW_HIDE, ShowWindow};
+        let hwnd = windows::Win32::Foundation::HWND(h.0 as _);
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_HIDE);
+        }
+        return;
+    }
+    #[allow(unreachable_code)]
+    {
         let _ = win.hide();
     }
 }

@@ -22,7 +22,8 @@ mod win {
     use windows::Win32::Foundation::{HWND, POINT};
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT,
-        KEYEVENTF_KEYUP, SendInput, VIRTUAL_KEY, VK_C, VK_CONTROL, VK_MENU, VK_SHIFT,
+        KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, MapVirtualKeyW, SendInput, VIRTUAL_KEY, VK_C,
+        VK_CONTROL, VK_MENU, VK_SHIFT,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         GetClassNameW, GetCursorPos, GetForegroundWindow, GetWindowTextW,
@@ -53,12 +54,15 @@ mod win {
     }
 
     fn key(vk: VIRTUAL_KEY, up: bool) -> INPUT {
+        // Oyunlar klavyeyi çoğunlukla raw input ile, tarama koduna göre okur;
+        // wScan boş kalırsa tuş oyuna hiç ulaşmayabilir.
+        let scan = unsafe { MapVirtualKeyW(vk.0 as u32, MAPVK_VK_TO_VSC) } as u16;
         INPUT {
             r#type: INPUT_KEYBOARD,
             Anonymous: INPUT_0 {
                 ki: KEYBDINPUT {
                     wVk: vk,
-                    wScan: 0,
+                    wScan: scan,
                     dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) },
                     time: 0,
                     dwExtraInfo: 0,
@@ -136,14 +140,26 @@ pub fn capture_item_text(restore: bool) -> Result<String, String> {
     #[cfg(windows)]
     win::send_advanced_copy();
 
-    let deadline = Instant::now() + Duration::from_millis(600);
+    let deadline = Instant::now() + Duration::from_millis(800);
     let mut found = None;
+    let mut last: Option<String> = None;
     while Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(25));
         if let Ok(text) = cb.get_text() {
             if looks_like_item(&text) {
                 found = Some(text);
                 break;
+            }
+            last = Some(text);
+        }
+    }
+    if found.is_none() {
+        // Tanı için: pano hiç değişmedi mi, yoksa item olmayan bir metin mi geldi?
+        match &last {
+            None => log::info!("pano boş kaldı: oyun kopyalama tuşunu almadı ya da imleç item üzerinde değildi"),
+            Some(t) => {
+                let head: String = t.chars().take(40).collect();
+                log::info!("panoya item olmayan metin geldi: {head:?}");
             }
         }
     }
