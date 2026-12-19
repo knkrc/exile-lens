@@ -195,6 +195,11 @@ export const api = {
   campaignState: () => invoke<import("./campaign/route").CampaignState>("campaign_state"),
   buildPopularity: (force = false) => invoke<Popularity>("build_popularity", { force }),
   market: (force = false) => invoke<Market>("market", { force }),
+  routeGetLayout: () => invoke<{ x: number | null; y: number | null; collapsed: boolean }>("route_get_layout"),
+  routeReport: (height: number, hit: [number, number, number, number] | null) =>
+    invoke<void>("route_report", { height, hit }),
+  routeSetCollapsed: (collapsed: boolean) => invoke<void>("route_set_collapsed", { collapsed }),
+  routeClose: () => invoke<void>("route_close"),
   openMarketItem: (name: string, have: string) => invoke<void>("open_market_item", { name, have }),
   accountListings: (force = false) => invoke<AccountListings>("account_listings", { force }),
   openGuide: (url: string, external = false) => invoke<void>("open_guide", { url, external }),

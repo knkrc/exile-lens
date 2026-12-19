@@ -79,14 +79,7 @@ pub fn show_route(app: &AppHandle) {
     let Some(win) = app.get_webview_window(ROUTE_LABEL) else {
         return;
     };
-    if let Ok(Some(m)) = app.primary_monitor() {
-        let p = m.position();
-        let s = m.size();
-        let scale = m.scale_factor();
-        let x = p.x + (16.0 * scale) as i32;
-        let y = p.y + (s.height as f64 * 0.2) as i32;
-        let _ = win.set_position(PhysicalPosition::new(x, y));
-    }
+    crate::route_widget::place(app, &win);
     #[cfg(windows)]
     if let Ok(h) = win.hwnd() {
         let hwnd = windows::Win32::Foundation::HWND(h.0 as _);

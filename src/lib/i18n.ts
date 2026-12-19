@@ -173,6 +173,10 @@ const tr = {
   "campaign.unverified": "Bu zone'un notları doğrulanmadı",
   "campaign.noGuide": "Bu zone için henüz not yok.",
   "campaign.actRewards": "Bu act'teki kalıcı quest ödülleri",
+  "route.collapse": "Bar haline getir",
+  "route.expand": "Genişlet",
+  "route.close": "Kapat ({key} ile geri açılır)",
+  "route.drag": "Sürükleyerek taşı",
   "campaign.widgetHint": "Oyun içi rota widget'ı: {key} ile aç/kapat",
 } as const;
 
@@ -349,6 +353,10 @@ const en: Record<Key, string> = {
   "campaign.unverified": "This zone's guidance is unverified",
   "campaign.noGuide": "No guide notes for this zone yet.",
   "campaign.actRewards": "Permanent rewards in this act",
+  "route.collapse": "Collapse to a bar",
+  "route.expand": "Expand",
+  "route.close": "Close ({key} brings it back)",
+  "route.drag": "Drag to move",
   "campaign.widgetHint": "In-game route widget: toggle with {key}",
 };
 

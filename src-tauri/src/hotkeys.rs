@@ -32,6 +32,15 @@ pub struct HotkeyState {
     route_shown: AtomicBool,
 }
 
+/// Widget'ı kullanıcı isteğiyle gizler/gösterir (kapat düğmesi, kısayol).
+pub fn set_route_hidden(app: &AppHandle, hidden: bool) {
+    app.state::<Arc<HotkeyState>>().route_hidden.store(hidden, Ordering::SeqCst);
+}
+
+pub fn route_shown(app: &AppHandle) -> bool {
+    app.state::<Arc<HotkeyState>>().route_shown.load(Ordering::SeqCst)
+}
+
 impl HotkeyState {
     pub fn mark_dirty(&self) {
         self.dirty.store(true, Ordering::SeqCst);

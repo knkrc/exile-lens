@@ -30,7 +30,8 @@ export function installDevMock() {
         return {
           logFound: true,
           logPath: "C:\\…\\Client.txt",
-          areaId: "G1_4",
+          // ?zone=G3_4 ile başka bir zone denenebilir
+          areaId: new URLSearchParams(location.search).get("zone") ?? "G1_4",
           areaName: "The Grelwood",
           areaLevel: 4,
           charName: "Mock",
@@ -68,6 +69,8 @@ export function installDevMock() {
         };
       case "open_guide":
         return null;
+      case "route_get_layout":
+        return { x: null, y: null, collapsed: new URLSearchParams(location.search).has("bar") };
       case "trade_leagues":
         return [{ id: "Conquerors of Wraeclast", text: "Conquerors of Wraeclast" }];
       case "has_poesessid":

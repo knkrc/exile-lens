@@ -4,6 +4,7 @@ mod game;
 mod hotkeys;
 mod item;
 mod market;
+mod route_widget;
 mod ninja;
 mod overlay;
 mod secrets;
@@ -199,13 +200,20 @@ pub fn run() {
             app.manage(market::MarketState::default());
             app.manage(trade::account::ListingsCache::default());
             app.manage(campaign::CampaignTracker::new());
+            app.manage(Arc::new(route_widget::RouteState::load(&handle)));
             overlay::setup_route_widget(&handle);
+            route_widget::spawn_hit_watcher(handle.clone());
             campaign::spawn_watcher(handle.clone());
             hotkeys::spawn_focus_watcher(handle);
             Ok(())
         })
         .on_window_event(|window, event| {
             // Ana pencere kapanınca uygulamayı tamamen kapat (overlay gizli kalmasın).
+            if window.label() == overlay::ROUTE_LABEL {
+                if let tauri::WindowEvent::Moved(pos) = event {
+                    route_widget::on_moved(window.app_handle(), *pos);
+                }
+            }
             if window.label() == "main" {
                 if let tauri::WindowEvent::CloseRequested { .. } = event {
                     window.app_handle().exit(0);
@@ -224,6 +232,10 @@ pub fn run() {
             account_listings,
             market,
             open_market_item,
+            route_widget::route_get_layout,
+            route_widget::route_report,
+            route_widget::route_set_collapsed,
+            route_widget::route_close,
             open_guide,
             game_focused,
             has_poesessid,

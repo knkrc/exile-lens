@@ -16,6 +16,7 @@ pub enum Foreground {
 }
 
 const OVERLAY_TITLE: &str = "Exile Lens Overlay";
+const ROUTE_TITLE: &str = "Exile Lens Route";
 
 #[cfg(windows)]
 mod win {
@@ -42,6 +43,27 @@ mod win {
             let n = GetClassNameW(hwnd, &mut cbuf);
             let class = String::from_utf16_lossy(&cbuf[..n.max(0) as usize]);
             (title, class)
+        }
+    }
+
+    /// Rota widget'ı (başlık çubuğuna tıklanınca) öne geçtiyse ve fare
+    /// bırakıldıysa odağı oyuna geri ver; yoksa kısayollar oyunda çalışmaz.
+    pub fn give_focus_back_to_game() {
+        use windows::Win32::UI::Input::KeyboardAndMouse::VK_LBUTTON;
+        use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SetForegroundWindow};
+        use windows::core::w;
+        if foreground_title_class().0 != super::ROUTE_TITLE {
+            return;
+        }
+        unsafe {
+            if (GetAsyncKeyState(VK_LBUTTON.0 as i32) as u16 & 0x8000) != 0 {
+                return;
+            }
+            if let Ok(game) = FindWindowW(w!("POEWindowClass"), None) {
+                if !game.0.is_null() {
+                    let _ = SetForegroundWindow(game);
+                }
+            }
         }
     }
 
@@ -113,11 +135,18 @@ pub fn foreground() -> Foreground {
         if title == GAME_TITLE || class == GAME_CLASS {
             return Foreground::Game;
         }
-        if title == OVERLAY_TITLE {
+        // Rota widget'ına tıklanınca kısa süreliğine öne geçebilir; o an da
+        // oyunun üstünde sayılır.
+        if title == OVERLAY_TITLE || title == ROUTE_TITLE {
             return Foreground::Overlay;
         }
     }
     Foreground::Other
+}
+
+#[cfg(windows)]
+pub fn give_focus_back_to_game() {
+    win::give_focus_back_to_game();
 }
 
 pub fn cursor_pos() -> (i32, i32) {
