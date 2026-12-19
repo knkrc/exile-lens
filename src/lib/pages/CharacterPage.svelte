@@ -23,7 +23,9 @@
       stats = await api.characterStats();
       error = null;
     } catch (e) {
-      error = String(e);
+      // Uygulama açılırken arka uç henüz hazır olmayabilir: kısa süre sonra tekrar dene
+      if (String(e).includes("not-ready")) setTimeout(load, 700);
+      else error = String(e);
     }
   }
 

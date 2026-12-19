@@ -122,14 +122,22 @@ fn campaign_state(tracker: State<campaign::CampaignTracker>) -> campaign::Campai
 
 /// Client.txt'den karakter istatistikleri (ilk çağrıda tüm log okunur,
 /// sonrakilerde sadece yeni satırlar).
+///
+/// Arayüz, `setup` bitmeden çağırabilir; durumlar henüz yoksa çökmek yerine
+/// "not-ready" döner (arayüz kısa süre sonra tekrar dener).
 #[tauri::command]
 async fn character_stats(app: AppHandle) -> Result<charlog::CharStats, String> {
-    let configured = app.state::<SettingsState>().get().client_log_path;
-    tauri::async_runtime::spawn_blocking(move || {
-        charlog::stats(&app.state::<Arc<charlog::CharLogState>>(), &configured)
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    let (Some(settings), Some(cache)) = (
+        app.try_state::<SettingsState>(),
+        app.try_state::<Arc<charlog::CharLogState>>(),
+    ) else {
+        return Err("not-ready".into());
+    };
+    let configured = settings.get().client_log_path;
+    let cache = cache.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || charlog::stats(&cache, &configured))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
