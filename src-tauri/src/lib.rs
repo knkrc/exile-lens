@@ -1,0 +1,161 @@
+mod game;
+mod hotkeys;
+mod item;
+mod ninja;
+mod overlay;
+mod secrets;
+mod settings;
+mod trade;
+
+use hotkeys::HotkeyState;
+use settings::{Settings, SettingsState};
+use std::sync::Arc;
+use tauri::{AppHandle, Manager, State};
+use trade::{League, PriceCheckResult, StatFilter, TradeClient};
+
+type CmdResult<T> = Result<T, String>;
+
+#[tauri::command]
+fn get_settings(settings: State<SettingsState>) -> Settings {
+    settings.get()
+}
+
+#[tauri::command]
+fn save_settings(
+    settings: Settings,
+    state: State<SettingsState>,
+    hotkeys: State<Arc<HotkeyState>>,
+) -> CmdResult<()> {
+    state.set(settings).map_err(|e| e.to_string())?;
+    hotkeys.mark_dirty();
+    Ok(())
+}
+
+#[tauri::command]
+async fn trade_leagues(trade: State<'_, Arc<TradeClient>>) -> CmdResult<Vec<League>> {
+    trade.leagues().await
+}
+
+#[tauri::command]
+fn parse_item(text: String) -> CmdResult<item::ParsedItem> {
+    item::parse(&text)
+}
+
+#[tauri::command]
+async fn price_check(
+    text: String,
+    filters: Option<Vec<StatFilter>>,
+    online_only: Option<bool>,
+    trade: State<'_, Arc<TradeClient>>,
+    settings: State<'_, SettingsState>,
+) -> CmdResult<PriceCheckResult> {
+    let parsed = item::parse(&text)?;
+    let s = settings.get();
+    let league = trade.resolve_league(&s.league).await;
+    trade
+        .price_check(parsed, &league, filters, online_only.unwrap_or(s.online_only))
+        .await
+}
+
+#[tauri::command]
+fn hide_overlay(app: AppHandle) {
+    overlay::hide(&app);
+}
+
+#[tauri::command]
+fn game_focused() -> bool {
+    game::foreground() == game::Foreground::Game
+}
+
+#[tauri::command]
+fn has_poesessid() -> bool {
+    secrets::get(secrets::POESESSID).is_some()
+}
+
+#[tauri::command]
+fn set_poesessid(value: Option<String>) -> CmdResult<()> {
+    match value.map(|v| v.trim().to_string()).filter(|v| !v.is_empty()) {
+        Some(v) => {
+            // POESESSID 32 karakterlik hex bir değerdir.
+            if v.len() != 32 || !v.chars().all(|c| c.is_ascii_hexdigit()) {
+                return Err("invalid-poesessid".into());
+            }
+            secrets::set(secrets::POESESSID, &v)
+        }
+        None => {
+            secrets::delete(secrets::POESESSID);
+            Ok(())
+        }
+    }
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }))
+        .plugin(
+            tauri_plugin_log::Builder::new()
+                .level(log::LevelFilter::Info)
+                .build(),
+        )
+        .plugin(tauri_plugin_opener::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, shortcut, event| {
+                    hotkeys::on_shortcut(app, shortcut, event.state)
+                })
+                .build(),
+        )
+        .setup(|app| {
+            let handle = app.handle().clone();
+            app.manage(SettingsState::load(&handle));
+            app.manage(Arc::new(HotkeyState::default()));
+            let cache = app
+                .path()
+                .app_cache_dir()
+                .unwrap_or_else(|_| std::env::temp_dir().join("exile-lens"));
+            let trade = Arc::new(TradeClient::new(cache));
+            app.manage(trade.clone());
+
+            // Trade verisini, league listesini ve kurları arka planda ısıt
+            // ki ilk fiyat kontrolü hızlı olsun.
+            let configured = app.state::<SettingsState>().get().league;
+            tauri::async_runtime::spawn(async move {
+                let league = trade.resolve_league(&configured).await;
+                let (data, _) = tokio::join!(trade.data(), trade.ninja.rates(&trade.http, &league));
+                if let Err(e) = data {
+                    log::warn!("trade verisi yüklenemedi: {e}");
+                }
+            });
+
+            hotkeys::spawn_focus_watcher(handle);
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            // Ana pencere kapanınca uygulamayı tamamen kapat (overlay gizli kalmasın).
+            if window.label() == "main" {
+                if let tauri::WindowEvent::CloseRequested { .. } = event {
+                    window.app_handle().exit(0);
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_settings,
+            save_settings,
+            trade_leagues,
+            parse_item,
+            price_check,
+            hide_overlay,
+            game_focused,
+            has_poesessid,
+            set_poesessid,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}

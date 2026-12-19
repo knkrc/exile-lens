@@ -1,0 +1,74 @@
+# Exile Lens
+
+**Path of Exile 2** için hafif, hızlı ve animasyonlu bir masaüstü yardımcı uygulaması.
+Rust ([Tauri 2](https://tauri.app)) arka uç + Svelte 5 arayüz.
+
+> Exile Lens, Grinding Gear Games ile bağlantılı değildir ve onlar tarafından desteklenmez.
+
+## Özellikler
+
+| Özellik | Durum |
+|---|---|
+| **Fiyat kontrolü:** oyunda item üzerinde `Ctrl+D` (hızlı) / `Alt+D` (detaylı, mod seçmeli) | ✅ v0.1 |
+| Resmi trade API, otomatik league seçimi, poe.ninja kurlarıyla tahmini değer | ✅ v0.1 |
+| GGG istek limitlerine uyan sınırlayıcı (hesap/IP cezası önlenir) | ✅ v0.1 |
+| Türkçe / İngilizce arayüz | ✅ v0.1 |
+| Stash tab görüntüleyici ve toplam değer (POESESSID) | 🔜 |
+| Kampanya rotası: Client.txt'den bölge takibi, adım adım rehber ve ipuçları | 🔜 |
+| Popüler buildler: poe.ninja popülerlik verisi + Mobalytics / Maxroll rehber bağlantıları | 🔜 |
+
+## Kullanım
+
+1. Oyunu **Windowed Fullscreen** (borderless) modunda çalıştır; overlay ancak böyle oyunun üstünde görünür.
+2. Exile Lens'i aç. Üst çubukta "Oyun aktif" yazısı oyunun algılandığını gösterir.
+3. Oyunda bir item'ın üzerine gel ve:
+   - `Ctrl+D` → hızlı fiyat paneli
+   - `Alt+D` → mod filtrelerini seçebileceğin detaylı arama
+   - `Esc` → paneli kapat
+
+Kısayollar **sadece oyun penceresi öndeyken** kayıtlıdır; başka uygulamalardaki `Ctrl+D`'yi engellemez.
+
+### Gizlilik
+
+- POESESSID yalnızca **Windows Kimlik Bilgisi Yöneticisi**'nde saklanır; diske düz metin yazılmaz, loglanmaz ve sadece `pathofexile.com`'a gönderilir.
+- Ayarlar: `%APPDATA%\com.knkrc.exilelens\settings.json`
+- Trade verisi önbelleği (4 saat): `%LOCALAPPDATA%\com.knkrc.exilelens\`
+
+## Geliştirme
+
+Gereksinimler: [Rust](https://rustup.rs) (stable), Node.js 20+, Visual Studio C++ Build Tools, WebView2.
+
+```powershell
+npm install
+npm run tauri dev      # geliştirme modu (hot reload)
+npm run tauri build    # kurulum dosyası (NSIS) üretir
+```
+
+Testler:
+
+```powershell
+cd src-tauri
+cargo test                                   # birim testleri
+cargo test live_ -- --ignored --nocapture    # canlı trade API testi (ağ gerekir)
+```
+
+### Proje yapısı
+
+```
+src/                      Svelte arayüzü
+  lib/components/         TitleBar, Sidebar, PriceResult, Icon
+  lib/pages/              Fiyat, Ayarlar, (yakında) Stash / Builds / Kampanya
+  routes/+page.svelte     Ana pencere
+  routes/overlay/         Oyun üstü fiyat paneli
+src-tauri/src/
+  item.rs                 Kopyalanan item metni çözümleyici
+  trade/                  Trade API istemcisi, stat eşleştirme, istek sınırlayıcı
+  ninja.rs                poe.ninja currency kurları
+  hotkeys.rs, game.rs     Global kısayollar, oyun penceresi tespiti, Ctrl+Alt+C
+  overlay.rs              Overlay penceresi konumlandırma
+  secrets.rs              Windows Credential Manager
+```
+
+## Lisans
+
+[MIT](LICENSE)

@@ -1,0 +1,152 @@
+import { invoke } from "@tauri-apps/api/core";
+
+export type Rarity = "normal" | "magic" | "rare" | "unique" | "currency" | "gem" | "other";
+export type ModKind =
+  | "implicit"
+  | "explicit"
+  | "rune"
+  | "enchant"
+  | "crafted"
+  | "fractured"
+  | "desecrated";
+
+export interface ItemMod {
+  text: string;
+  template: string;
+  values: number[];
+  kind: ModKind;
+  affix: "prefix" | "suffix" | null;
+  tier: number | null;
+  name: string | null;
+}
+
+export interface ParsedItem {
+  itemClass: string;
+  rarity: Rarity | null;
+  name: string | null;
+  baseType: string;
+  itemLevel: number | null;
+  quality: number | null;
+  levelReq: number | null;
+  gemLevel: number | null;
+  sockets: number | null;
+  stackSize: [number, number] | null;
+  corrupted: boolean;
+  unidentified: boolean;
+  mirrored: boolean;
+  properties: { name: string; value: string; augmented: boolean }[];
+  mods: ItemMod[];
+}
+
+export interface StatFilter {
+  /** trade stat id; null ise eşleşmedi */
+  id: string | null;
+  text: string;
+  kind: ModKind;
+  value: number | null;
+  min: number | null;
+  enabled: boolean;
+  tier: number | null;
+}
+
+export interface Price {
+  amount: number;
+  currency: string;
+}
+
+export interface Listing {
+  id: string;
+  price: Price | null;
+  seller: string;
+  online: boolean;
+  indexed: string;
+  itemName: string;
+  itemLevel: number | null;
+  corrupted: boolean;
+  /** exchange sonuçlarında: kaç adet için bu fiyat */
+  stock: number | null;
+}
+
+export interface PriceCheckResult {
+  item: ParsedItem;
+  league: string;
+  mode: "search" | "exchange";
+  total: number;
+  listings: Listing[];
+  filters: StatFilter[];
+  tradeUrl: string;
+  /** Exalted Orb cinsinden tahmini değer (poe.ninja kurlarıyla) */
+  estimate: { low: number; median: number; currency: string } | null;
+}
+
+export interface Settings {
+  language: "tr" | "en";
+  league: string;
+  hotkeyPriceQuick: string;
+  hotkeyPriceDetailed: string;
+  clientLogPath: string;
+  restoreClipboard: boolean;
+  onlineOnly: boolean;
+  overlayHideOnBlur: boolean;
+}
+
+export interface League {
+  id: string;
+  text: string;
+}
+
+export interface CheckOptions {
+  filters?: StatFilter[] | null;
+  onlineOnly?: boolean;
+}
+
+export const api = {
+  getSettings: () => invoke<Settings>("get_settings"),
+  saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
+  leagues: () => invoke<League[]>("trade_leagues"),
+  parseItem: (text: string) => invoke<ParsedItem>("parse_item", { text }),
+  priceCheck: (text: string, opts: CheckOptions = {}) =>
+    invoke<PriceCheckResult>("price_check", {
+      text,
+      filters: opts.filters ?? null,
+      onlineOnly: opts.onlineOnly ?? null,
+    }),
+  hideOverlay: () => invoke<void>("hide_overlay"),
+  hasPoesessid: () => invoke<boolean>("has_poesessid"),
+  setPoesessid: (value: string | null) => invoke<void>("set_poesessid", { value }),
+  gameFocused: () => invoke<boolean>("game_focused"),
+};
+
+/** Rust tarafındaki hata kodunu okunabilir mesaja çevirmek için */
+export function errorCode(e: unknown): string {
+  const s = typeof e === "string" ? e : e instanceof Error ? e.message : JSON.stringify(e);
+  return s;
+}
+
+export function timeAgo(iso: string, t: (k: any, v?: any) => string): string {
+  const diff = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (!isFinite(diff) || diff < 60) return t("time.now");
+  if (diff < 3600) return t("time.m", { n: Math.floor(diff / 60) });
+  if (diff < 86400) return t("time.h", { n: Math.floor(diff / 3600) });
+  return t("time.d", { n: Math.floor(diff / 86400) });
+}
+
+export const currencyShort: Record<string, string> = {
+  exalted: "ex",
+  divine: "div",
+  chaos: "c",
+  alch: "alch",
+  regal: "regal",
+  vaal: "vaal",
+  annul: "annul",
+  mirror: "mirror",
+  transmute: "trans",
+  aug: "aug",
+  chance: "chance",
+};
+
+export function fmtAmount(n: number): string {
+  if (n >= 100) return Math.round(n).toLocaleString();
+  if (n >= 10) return n.toFixed(1).replace(/\.0$/, "");
+  return n.toFixed(2).replace(/\.?0+$/, "");
+}
