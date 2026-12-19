@@ -60,6 +60,20 @@ async fn price_check(
 }
 
 #[tauri::command]
+async fn account_listings(
+    force: Option<bool>,
+    trade: State<'_, Arc<TradeClient>>,
+    settings: State<'_, SettingsState>,
+    cache: State<'_, trade::account::ListingsCache>,
+) -> CmdResult<trade::account::AccountListings> {
+    let s = settings.get();
+    let league = trade.resolve_league(&s.league).await;
+    trade
+        .account_listings(&s.account_name, &league, force.unwrap_or(false), &cache)
+        .await
+}
+
+#[tauri::command]
 async fn build_popularity(
     force: Option<bool>,
     builds: State<'_, builds::Builds>,
@@ -157,6 +171,7 @@ pub fn run() {
             });
 
             app.manage(builds::Builds::default());
+            app.manage(trade::account::ListingsCache::default());
             app.manage(campaign::CampaignTracker::new());
             overlay::setup_route_widget(&handle);
             campaign::spawn_watcher(handle.clone());
@@ -180,6 +195,7 @@ pub fn run() {
             hide_overlay,
             campaign_state,
             build_popularity,
+            account_listings,
             open_guide,
             game_focused,
             has_poesessid,

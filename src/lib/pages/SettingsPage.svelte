@@ -103,6 +103,11 @@
 
       <div class="card group" in:fly={{ y: 10, duration: 320, delay: 120 }}>
         <h2>{$t("settings.account")}</h2>
+        <label class="field">
+          <span>{$t("settings.accountName")}</span>
+          <input bind:value={draft.accountName} placeholder="İsim#1234" autocomplete="off" spellcheck="false" />
+        </label>
+        <p class="hint">{$t("settings.accountNameHint")}</p>
         <div class={["sid-status", { ok: hasSid }]}>
           <Icon name="key" size={16} />
           {$t("settings.poesessid")}: {hasSid ? $t("settings.poesessidSet") : $t("settings.poesessidNotSet")}

@@ -15,16 +15,47 @@ const MAX_WAIT: Duration = Duration::from_millis(1500);
 /// Sunucu saatine göre küçük güvenlik payı.
 const SLACK: Duration = Duration::from_millis(400);
 
-#[derive(Debug, Clone, Copy)]
+/// Her kural kendi isabet geçmişini tutar. Tek ortak geçmiş kullanılırsa
+/// sunucunun uzun pencerede (ör. 6 saat) bildirdiği isabetler kısa pencereli
+/// kuralları da dolu gösterir ve istek gereksiz yere reddedilir.
+#[derive(Debug, Clone)]
 struct Rule {
     max: u32,
     window: Duration,
+    hits: VecDeque<Instant>,
+}
+
+impl Rule {
+    fn new(max: u32, window: Duration) -> Self {
+        Self { max, window, hits: VecDeque::new() }
+    }
+
+    fn prune(&mut self, now: Instant) {
+        let window = self.window + SLACK;
+        while let Some(&t) = self.hits.front() {
+            if t + window <= now {
+                self.hits.pop_front();
+            } else {
+                break;
+            }
+        }
+    }
+
+    fn wait(&mut self, now: Instant) -> Duration {
+        self.prune(now);
+        let len = self.hits.len();
+        if len < self.max as usize {
+            return Duration::ZERO;
+        }
+        // En eski isteğin pencereden çıkmasını bekle.
+        let oldest = self.hits[len - self.max as usize];
+        (oldest + self.window + SLACK).saturating_duration_since(now)
+    }
 }
 
 #[derive(Debug)]
 pub struct Limiter {
     rules: Vec<Rule>,
-    history: VecDeque<Instant>,
     blocked_until: Option<Instant>,
 }
 
@@ -32,11 +63,7 @@ impl Limiter {
     /// Kurallar bilinmeden önce kullanılan temkinli varsayılan.
     pub fn new(max: u32, window_secs: u64) -> Self {
         Self {
-            rules: vec![Rule {
-                max,
-                window: Duration::from_secs(window_secs),
-            }],
-            history: VecDeque::new(),
+            rules: vec![Rule::new(max, Duration::from_secs(window_secs))],
             blocked_until: None,
         }
     }
@@ -50,36 +77,7 @@ impl Limiter {
             }
             self.blocked_until = None;
         }
-        let longest = self
-            .rules
-            .iter()
-            .map(|r| r.window)
-            .max()
-            .unwrap_or_default();
-        while let Some(&t) = self.history.front() {
-            if now.duration_since(t) > longest + SLACK {
-                self.history.pop_front();
-            } else {
-                break;
-            }
-        }
-        let mut wait = Duration::ZERO;
-        for rule in &self.rules {
-            let window = rule.window + SLACK;
-            let in_window: Vec<&Instant> = self
-                .history
-                .iter()
-                .filter(|t| now.duration_since(**t) < window)
-                .collect();
-            if in_window.len() as u32 >= rule.max {
-                // En eski isteğin pencereden çıkmasını bekle.
-                let idx = in_window.len() - rule.max as usize;
-                let oldest = *in_window[idx];
-                let w = (oldest + window).saturating_duration_since(now);
-                wait = wait.max(w);
-            }
-        }
-        wait
+        self.rules.iter_mut().map(|r| r.wait(now)).max().unwrap_or_default()
     }
 
     /// İzin varsa isteği kaydeder; yoksa beklenmesi gereken süreyi döner.
@@ -88,7 +86,10 @@ impl Limiter {
         if wait > MAX_WAIT {
             return Err(wait);
         }
-        self.history.push_back(Instant::now() + wait);
+        let at = Instant::now() + wait;
+        for r in &mut self.rules {
+            r.hits.push_back(at);
+        }
         Ok(wait)
     }
 
@@ -100,6 +101,7 @@ impl Limiter {
         else {
             return;
         };
+        let now = Instant::now();
         let mut new_rules = Vec::new();
         let mut max_penalty = Duration::ZERO;
         for rule in rules.split(',').map(str::trim).filter(|r| !r.is_empty()) {
@@ -109,34 +111,43 @@ impl Limiter {
             let parsed_limits = parse_triplets(&limits);
             let parsed_state = parse_triplets(&state);
             for (i, (max, window, _penalty)) in parsed_limits.iter().enumerate() {
-                new_rules.push(Rule {
-                    max: *max,
-                    window: Duration::from_secs(*window as u64),
-                });
+                let window_d = Duration::from_secs(*window as u64);
+                // Aynı pencereli kural varsa geçmişini koru; yoksa kendi
+                // isteklerimizden bu pencereye düşenlerle başlat.
+                let mut r = match self.rules.iter().find(|r| r.window == window_d) {
+                    Some(old) => Rule { max: *max, ..old.clone() },
+                    None => {
+                        let mut r = Rule::new(*max, window_d);
+                        if let Some(src) = self.rules.iter().max_by_key(|r| r.hits.len()) {
+                            r.hits = src
+                                .hits
+                                .iter()
+                                .copied()
+                                .filter(|t| now.saturating_duration_since(*t) < window_d)
+                                .collect();
+                        }
+                        r
+                    }
+                };
                 if let Some((hits, _, active)) = parsed_state.get(i) {
                     if *active > 0 {
                         max_penalty = max_penalty.max(Duration::from_secs(*active as u64));
                     }
                     // Sunucu bizden fazla istek saydıysa (ör. başka bir araç),
-                    // geçmişi o sayıya tamamla.
-                    let window_d = Duration::from_secs(*window as u64);
-                    let now = Instant::now();
-                    let ours = self
-                        .history
-                        .iter()
-                        .filter(|t| now.duration_since(**t) < window_d)
-                        .count() as u32;
-                    for _ in ours..*hits {
-                        self.history.push_back(now);
+                    // sadece bu kuralın geçmişini o sayıya tamamla.
+                    r.prune(now);
+                    for _ in (r.hits.len() as u32)..*hits {
+                        r.hits.push_back(now);
                     }
                 }
+                new_rules.push(r);
             }
         }
         if !new_rules.is_empty() {
             self.rules = new_rules;
         }
         if max_penalty > Duration::ZERO {
-            self.blocked_until = Some(Instant::now() + max_penalty);
+            self.blocked_until = Some(now + max_penalty);
         }
     }
 
@@ -179,6 +190,28 @@ mod tests {
         l.update(&h);
         assert_eq!(l.rules.len(), 2);
         // 1 isabet zaten sayıldı, 4 tane daha anında gönderilebilir.
+        for _ in 0..4 {
+            assert_eq!(l.acquire().unwrap(), Duration::ZERO);
+        }
+        assert!(l.acquire().is_err());
+    }
+
+    #[test]
+    fn long_window_hits_do_not_block_short_rules() {
+        // Gerçek trade cevabı: 6 saatlik pencerede 40 isabet var ama son
+        // 10 saniyede sadece 1. Kısa kurallar dolu sayılmamalı.
+        let mut l = Limiter::new(3, 10);
+        let mut h = HeaderMap::new();
+        h.insert("x-rate-limit-rules", HeaderValue::from_static("Ip"));
+        h.insert(
+            "x-rate-limit-ip",
+            HeaderValue::from_static("5:10:60,15:60:300,30:300:1800,600:21600:3600"),
+        );
+        h.insert(
+            "x-rate-limit-ip-state",
+            HeaderValue::from_static("1:10:0,1:60:0,1:300:0,40:21600:0"),
+        );
+        l.update(&h);
         for _ in 0..4 {
             assert_eq!(l.acquire().unwrap(), Duration::ZERO);
         }

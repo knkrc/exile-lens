@@ -6,9 +6,9 @@
   import Sidebar from "$lib/components/Sidebar.svelte";
   import PricePage from "$lib/pages/PricePage.svelte";
   import SettingsPage from "$lib/pages/SettingsPage.svelte";
-  import ComingSoon from "$lib/pages/ComingSoon.svelte";
   import CampaignPage from "$lib/pages/CampaignPage.svelte";
   import BuildsPage from "$lib/pages/BuildsPage.svelte";
+  import StashPage from "$lib/pages/StashPage.svelte";
   import { loadSettings } from "$lib/stores";
   import { api } from "$lib/api";
   import type { Tab } from "$lib/types";
@@ -37,7 +37,7 @@
           {#if tab === "price"}
             <PricePage />
           {:else if tab === "stash"}
-            <ComingSoon icon="chest" title="stash.title" desc="stash.desc" />
+            <StashPage />
           {:else if tab === "builds"}
             <BuildsPage />
           {:else if tab === "campaign"}

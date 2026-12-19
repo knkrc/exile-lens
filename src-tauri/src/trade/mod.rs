@@ -1,6 +1,7 @@
 //! PoE2 resmi trade API istemcisi (pathofexile.com/api/trade2).
 
 pub mod data;
+pub mod account;
 pub mod limiter;
 
 use crate::item::{ModKind, ParsedItem, Rarity};

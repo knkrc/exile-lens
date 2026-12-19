@@ -13,7 +13,8 @@ Rust ([Tauri 2](https://tauri.app)) arka uç + Svelte 5 arayüz.
 | Resmi trade API, otomatik league seçimi, poe.ninja kurlarıyla tahmini değer | ✅ v0.1 |
 | GGG istek limitlerine uyan sınırlayıcı (hesap/IP cezası önlenir) | ✅ v0.1 |
 | Türkçe / İngilizce arayüz | ✅ v0.1 |
-| Stash tab görüntüleyici ve toplam değer (POESESSID) | 🔜 |
+| Satıştaki itemlarım: trade ilanların tab ızgarasında, toplam değerle | ✅ |
+| Stash'in tamamı (PoE2 için GGG'nin stash API'si yok) | ⏸️ |
 | Kampanya rotası: Client.txt'den bölge takibi, 6 act + endgame rehberi, oyun üstü widget (Ctrl+Shift+R) | ✅ |
 | Popüler buildler: poe.ninja ascendancy popülerliği (lig bazında, trendli) + uygulama içi rehber penceresi (poe.ninja, Mobalytics, Maxroll) | ✅ |
 
@@ -57,7 +58,7 @@ cargo test live_ -- --ignored --nocapture    # canlı trade API testi (ağ gerek
 ```
 src/                      Svelte arayüzü
   lib/components/         TitleBar, Sidebar, PriceResult, Icon
-  lib/pages/              Fiyat, Buildler, Kampanya, Ayarlar, (yakında) Stash
+  lib/pages/              Fiyat, Satıştakiler (Stash), Buildler, Kampanya, Ayarlar
   lib/campaign/           Rota verisi (route.json) ve canlı durum
   routes/+page.svelte     Ana pencere
   routes/overlay/         Oyun üstü fiyat paneli

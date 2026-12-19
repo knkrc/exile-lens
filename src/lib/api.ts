@@ -90,6 +90,44 @@ export interface Settings {
   overlayHideOnBlur: boolean;
   routeWidget: boolean;
   hotkeyRouteToggle: string;
+  accountName: string;
+}
+
+export interface ModLine {
+  kind: "enchant" | "implicit" | "rune" | "fractured" | "explicit" | "desecrated";
+  text: string;
+  tier: string | null;
+}
+
+export interface AccountListing {
+  id: string;
+  name: string;
+  typeLine: string;
+  rarity: string;
+  ilvl: number | null;
+  icon: string;
+  w: number;
+  h: number;
+  stack: number | null;
+  corrupted: boolean;
+  tab: string;
+  x: number | null;
+  y: number | null;
+  price: { amount: number; currency: string } | null;
+  priceEx: number | null;
+  indexed: string;
+  mods: ModLine[];
+}
+
+export interface AccountListings {
+  account: string;
+  league: string;
+  total: number;
+  listings: AccountListing[];
+  totalEx: number;
+  divineEx: number | null;
+  tradeUrl: string;
+  fetchedAt: number;
 }
 
 export interface League {
@@ -136,6 +174,7 @@ export const api = {
   hideOverlay: () => invoke<void>("hide_overlay"),
   campaignState: () => invoke<import("./campaign/route").CampaignState>("campaign_state"),
   buildPopularity: (force = false) => invoke<Popularity>("build_popularity", { force }),
+  accountListings: (force = false) => invoke<AccountListings>("account_listings", { force }),
   openGuide: (url: string, external = false) => invoke<void>("open_guide", { url, external }),
   hasPoesessid: () => invoke<boolean>("has_poesessid"),
   setPoesessid: (value: string | null) => invoke<void>("set_poesessid", { value }),

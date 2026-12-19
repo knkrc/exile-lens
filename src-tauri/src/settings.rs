@@ -28,6 +28,8 @@ pub struct Settings {
     pub route_widget: bool,
     /// Rota widget'ını aç/kapat kısayolu
     pub hotkey_route_toggle: String,
+    /// PoE hesap adı (ör. "Isim#1234"); satıştaki itemları bulmak için
+    pub account_name: String,
 }
 
 impl Default for Settings {
@@ -43,6 +45,7 @@ impl Default for Settings {
             overlay_hide_on_blur: true,
             route_widget: true,
             hotkey_route_toggle: "Ctrl+Shift+R".into(),
+            account_name: String::new(),
         }
     }
 }
