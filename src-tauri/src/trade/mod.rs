@@ -18,9 +18,9 @@ use tokio::sync::OnceCell;
 const BASE: &str = "https://www.pathofexile.com";
 pub const USER_AGENT: &str = concat!("ExileLens/", env!("CARGO_PKG_VERSION"));
 const DATA_TTL: Duration = Duration::from_secs(4 * 3600);
-/// Kaç ilanın detayı çekilsin (fetch başına en fazla 10). GGG tarayıcı
-/// olmayan istemcilere her istekte ~5 sn gecikme uyguladığı için tek fetch.
-const FETCH_COUNT: usize = 10;
+/// Kaç ilanın detayı çekilsin (fetch başına en fazla 10). Trade sunucusu
+/// her isteğe ~4-5 sn harcadığı için iki fetch paralel gönderilir.
+const FETCH_COUNT: usize = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Policy {
@@ -474,18 +474,33 @@ impl TradeClient {
             .request(Policy::Search, self.http.post(url).json(&body))
             .await?;
 
+        let urls: Vec<String> = res
+            .result
+            .iter()
+            .take(FETCH_COUNT)
+            .collect::<Vec<_>>()
+            .chunks(10)
+            .map(|chunk| {
+                let ids = chunk.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(",");
+                format!("{BASE}/api/trade2/fetch/{ids}?query={}&realm=poe2", res.id)
+            })
+            .collect();
+        let fetch = |url: &String| self.request::<FetchRes>(Policy::Fetch, self.http.get(url));
         let mut listings = Vec::new();
-        for chunk in res.result.iter().take(FETCH_COUNT).collect::<Vec<_>>().chunks(10) {
-            let ids = chunk.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(",");
-            let url = format!("{BASE}/api/trade2/fetch/{ids}?query={}&realm=poe2", res.id);
-            match self.request::<FetchRes>(Policy::Fetch, self.http.get(url)).await {
-                Ok(f) => listings.extend(f.result.into_iter().flatten().map(Listing::from)),
-                // İlk sayfa geldiyse ikinciyi zorlama.
-                Err(e) if !listings.is_empty() => {
-                    log::info!("fetch atlandı: {e}");
-                    break;
+        if let Some(first_url) = urls.first() {
+            let second = async {
+                match urls.get(1) {
+                    Some(u) => Some(fetch(u).await),
+                    None => None,
                 }
-                Err(e) => return Err(e),
+            };
+            let (first, second) = tokio::join!(fetch(first_url), second);
+            listings.extend(first?.result.into_iter().flatten().map(Listing::from));
+            match second {
+                Some(Ok(f)) => listings.extend(f.result.into_iter().flatten().map(Listing::from)),
+                // İlk sayfa geldiyse ikincinin hatası sonucu bozmasın.
+                Some(Err(e)) => log::info!("ikinci fetch atlandı: {e}"),
+                None => {}
             }
         }
 
