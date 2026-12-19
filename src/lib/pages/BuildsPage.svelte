@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Tx from "$lib/components/Tx.svelte";
   import { onMount } from "svelte";
   import { fly, fade } from "svelte/transition";
   import Icon from "$lib/components/Icon.svelte";
@@ -103,7 +104,7 @@
 <section class="page">
   <header class="top" in:fly={{ y: -8, duration: 300 }}>
     <div>
-      <h1>{$t("builds.title")}</h1>
+      <h1><Tx text={$t("builds.title")} /></h1>
       {#if league && data}
         <p class="sub" in:fade>
           {$t("builds.source", {
@@ -138,7 +139,7 @@
 
   <div class="grid">
     <div class="card ornate list">
-      <span class="label">{$t("builds.top")}</span>
+      <span class="label"><Tx text={$t("builds.top")} /></span>
       {#if !data && loading}
         {#each Array(8) as _}
           <div class="skeleton row-sk"></div>
@@ -180,7 +181,7 @@
 
     <div class="side">
       <div class="card sel-card">
-        <span class="label">{$t("builds.selected")}</span>
+        <span class="label"><Tx text={$t("builds.selected")} /></span>
         {#if selected && league}
           {#key selected}
             <div class="sel-body" in:fly={{ y: 6, duration: 240 }}>
@@ -213,7 +214,7 @@
       </div>
 
       <div class="card guides">
-        <span class="label">{$t("builds.guides")}</span>
+        <span class="label"><Tx text={$t("builds.guides")} /></span>
         {#each guides as g, gi}
           <div class="site" in:fly={{ y: 8, duration: 260, delay: 80 + gi * 60 }}>
             <span class="site-name" style="--c: {g.color}">{g.site}</span>

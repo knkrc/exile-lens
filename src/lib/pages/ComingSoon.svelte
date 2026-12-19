@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Tx from "$lib/components/Tx.svelte";
   import { fly, scale } from "svelte/transition";
   import Icon from "$lib/components/Icon.svelte";
   import { t, type Key } from "$lib/i18n";
@@ -12,7 +13,7 @@
     <span class="ring r2"></span>
     <Icon name={icon} size={38} />
   </div>
-  <h1 in:fly={{ y: 10, duration: 400, delay: 80 }}>{$t(title)}</h1>
+  <h1 in:fly={{ y: 10, duration: 400, delay: 80 }}><Tx text={$t(title)} /></h1>
   <p in:fly={{ y: 10, duration: 400, delay: 140 }}>{$t(desc)}</p>
   <span class="badge" in:fly={{ y: 10, duration: 400, delay: 200 }}>{$t("common.soon")}</span>
 </section>

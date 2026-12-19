@@ -591,6 +591,58 @@ impl TradeClient {
     }
 }
 
+impl TradeClient {
+    /// Piyasa listesindeki bir item'ın trade sayfası. Currency exchange'de
+    /// olanlar exchange sayfasında (`have` karşılığında), olmayanlar
+    /// (ör. Lineage gem'ler) normal aramada açılır. Sorgu kimliği için tek
+    /// istek atılır; sayfa adresi bu kimlikle kurulur.
+    pub async fn market_link(&self, league: &str, name: &str, have: &str) -> Result<String, String> {
+        #[derive(Deserialize)]
+        struct IdOnly {
+            id: String,
+        }
+        let data = self.data().await?;
+        let lg = urlencode(league);
+        if let Some(want) = data.statics.by_text.get(name) {
+            let have = if want == have { if have == "divine" { "exalted" } else { "divine" } } else { have };
+            let body = json!({
+                "query": {
+                    "status": { "option": "online" },
+                    "have": [have],
+                    "want": [want],
+                },
+                "sort": { "have": "asc" },
+                "engine": "new"
+            });
+            let url = format!("{BASE}/api/trade2/exchange/poe2/{lg}");
+            let res: IdOnly = self.request(Policy::Exchange, self.http.post(url).json(&body)).await?;
+            return Ok(format!("https://www.pathofexile.com/trade2/exchange/poe2/{lg}/{}", res.id));
+        }
+        let body = json!({
+            "query": { "status": { "option": "online" }, "type": name },
+            "sort": { "price": "asc" }
+        });
+        let url = format!("{BASE}/api/trade2/search/poe2/{lg}");
+        let res: IdOnly = self.request(Policy::Search, self.http.post(url).json(&body)).await?;
+        Ok(format!("https://www.pathofexile.com/trade2/search/poe2/{lg}/{}", res.id))
+    }
+}
+
+#[cfg(test)]
+mod market_link_live {
+    #[tokio::test]
+    #[ignore]
+    async fn live_market_link() {
+        let dir = std::env::temp_dir().join("exile-lens-test");
+        let _ = std::fs::create_dir_all(&dir);
+        let c = super::TradeClient::new(dir);
+        let league = c.resolve_league("").await;
+        for (name, have) in [("Orb of Alchemy", "exalted"), ("Ahn's Citadel", "divine")] {
+            println!("{name}: {:?}", c.market_link(&league, name, have).await);
+        }
+    }
+}
+
 /// En ucuz ilanlardan tahmini değer. Fiyatlar exalted'a çevrilir; çok
 /// yüksekse divine cinsinden gösterilir. Aşırı ucuz "fiyat sabitleme"
 /// ilanlarının etkisini azaltmak için alt uçta ilk 1/5 atlanır.

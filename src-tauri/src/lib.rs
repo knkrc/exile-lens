@@ -86,6 +86,19 @@ async fn market(
 }
 
 #[tauri::command]
+async fn open_market_item(
+    app: AppHandle,
+    name: String,
+    have: String,
+    trade: State<'_, Arc<TradeClient>>,
+    settings: State<'_, SettingsState>,
+) -> CmdResult<()> {
+    let league = trade.resolve_league(&settings.get().league).await;
+    let url = trade.market_link(&league, &name, &have).await?;
+    builds::open_guide(&app, &url, true)
+}
+
+#[tauri::command]
 async fn build_popularity(
     force: Option<bool>,
     builds: State<'_, builds::Builds>,
@@ -210,6 +223,7 @@ pub fn run() {
             build_popularity,
             account_listings,
             market,
+            open_market_item,
             open_guide,
             game_focused,
             has_poesessid,

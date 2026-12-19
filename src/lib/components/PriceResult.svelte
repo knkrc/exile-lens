@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Tx from "$lib/components/Tx.svelte";
   import { fly, fade } from "svelte/transition";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import Icon from "./Icon.svelte";
@@ -83,7 +84,7 @@
     {#if result.estimate}
       <div class="estimate card ornate" in:fly={{ y: 8, duration: 320 }}>
         <div>
-          <div class="label">{$t("price.estimate")}</div>
+          <div class="label"><Tx text={$t("price.estimate")} /></div>
           <div class="big">
             {fmtAmount(result.estimate.low)}<span class="dash">–</span>{fmtAmount(result.estimate.median)}
             <span class="cur">{cur(result.estimate.currency)}</span>
@@ -91,7 +92,7 @@
         </div>
         <div class="count">
           <span class="n">{result.total.toLocaleString()}</span>
-          <span class="label">{$t("price.listings")}</span>
+          <span class="label"><Tx text={$t("price.listings")} /></span>
         </div>
       </div>
     {/if}
@@ -99,7 +100,7 @@
     {#if showFilters && filters.length}
       <div class="filters" in:fade={{ duration: 200 }}>
         <div class="row-head">
-          <span class="label">{$t("price.filters")}</span>
+          <span class="label"><Tx text={$t("price.filters")} /></span>
           <button class="btn" onclick={() => onsearch?.(filters)} disabled={loading}>
             <Icon name="search" size={14} />{$t("price.search")}
           </button>
@@ -116,7 +117,7 @@
         {/each}
         {#if unmatched.length}
           <details class="unmatched">
-            <summary class="label">{$t("price.unmatched")} ({unmatched.length})</summary>
+            <summary class="label"><Tx text={$t("price.unmatched")} /> ({unmatched.length})</summary>
             {#each unmatched as f}<div class="u">{f.text}</div>{/each}
           </details>
         {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Tx from "$lib/components/Tx.svelte";
   import { fly } from "svelte/transition";
   import { onMount } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
@@ -40,7 +41,7 @@
 {#if draft}
   <section class="page">
     <header class="top" in:fly={{ y: -8, duration: 300 }}>
-      <h1>{$t("settings.title")}</h1>
+      <h1><Tx text={$t("settings.title")} /></h1>
       <button class="btn" onclick={save}>
         {#if saved}<Icon name="check" size={15} />{$t("common.saved")}{:else}{$t("common.save")}{/if}
       </button>
@@ -48,7 +49,7 @@
 
     <div class="cols">
       <div class="card group" in:fly={{ y: 10, duration: 320 }}>
-        <h2>{$t("settings.general")}</h2>
+        <h2><Tx text={$t("settings.general")} /></h2>
         <label class="field">
           <span>{$t("settings.language")}</span>
           <select bind:value={draft.language}>
@@ -75,7 +76,7 @@
       </div>
 
       <div class="card group" in:fly={{ y: 10, duration: 320, delay: 60 }}>
-        <h2>{$t("settings.hotkeys")}</h2>
+        <h2><Tx text={$t("settings.hotkeys")} /></h2>
         <label class="field">
           <span>{$t("settings.hotkeyQuick")}</span>
           <input bind:value={draft.hotkeyPriceQuick} />
@@ -90,7 +91,7 @@
         </label>
         <p class="hint">{$t("settings.hotkeyHint")}</p>
 
-        <h2 class="mt">{$t("settings.game")}</h2>
+        <h2 class="mt"><Tx text={$t("settings.game")} /></h2>
         <label class="field">
           <span>{$t("settings.clientLog")}</span>
           <input bind:value={draft.clientLogPath} placeholder="…\steamapps\common\Path of Exile 2\logs\Client.txt" />
@@ -102,7 +103,7 @@
       </div>
 
       <div class="card group" in:fly={{ y: 10, duration: 320, delay: 120 }}>
-        <h2>{$t("settings.account")}</h2>
+        <h2><Tx text={$t("settings.account")} /></h2>
         <label class="field">
           <span>{$t("settings.accountName")}</span>
           <input bind:value={draft.accountName} placeholder="İsim#1234" autocomplete="off" spellcheck="false" />

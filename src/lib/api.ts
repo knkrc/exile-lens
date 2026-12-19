@@ -195,6 +195,7 @@ export const api = {
   campaignState: () => invoke<import("./campaign/route").CampaignState>("campaign_state"),
   buildPopularity: (force = false) => invoke<Popularity>("build_popularity", { force }),
   market: (force = false) => invoke<Market>("market", { force }),
+  openMarketItem: (name: string, have: string) => invoke<void>("open_market_item", { name, have }),
   accountListings: (force = false) => invoke<AccountListings>("account_listings", { force }),
   openGuide: (url: string, external = false) => invoke<void>("open_guide", { url, external }),
   hasPoesessid: () => invoke<boolean>("has_poesessid"),

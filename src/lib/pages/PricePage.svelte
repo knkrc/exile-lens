@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Tx from "$lib/components/Tx.svelte";
   import { fly } from "svelte/transition";
   import { flip } from "svelte/animate";
   import Icon from "$lib/components/Icon.svelte";
@@ -42,7 +43,7 @@
 <section class="page">
   <header in:fly={{ y: -8, duration: 300 }}>
     <div class="titlebar">
-      <h1>{$t("price.title")}</h1>
+      <h1><Tx text={$t("price.title")} /></h1>
       <div class="seg" role="tablist">
         <span class={["pill", view]} aria-hidden="true"></span>
         <button role="tab" aria-selected={view === "check"} class={{ on: view === "check" }} onclick={() => (view = "check")}>
@@ -68,7 +69,7 @@
   <div class="grid" in:fly={{ y: 10, duration: 280 }}>
     <div class="left">
       <div class="card ornate paste">
-        <div class="label">{$t("price.paste")}</div>
+        <div class="label"><Tx text={$t("price.paste")} /></div>
         <textarea bind:value={text} placeholder={$t("price.pastePlaceholder")} spellcheck="false"></textarea>
         <div class="actions">
           <button class="btn ghost" onclick={() => (text = "")} disabled={!text}>{$t("common.clear")}</button>
@@ -79,7 +80,7 @@
       </div>
 
       <div class="card recent">
-        <div class="label">{$t("price.recent")}</div>
+        <div class="label"><Tx text={$t("price.recent")} /></div>
         {#if recent.length === 0}
           <div class="none">{$t("price.noRecent")}</div>
         {/if}

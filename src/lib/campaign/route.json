@@ -23,7 +23,7 @@
    },
    "tips": {
     "tr": [
-     "İlk skill gem'in bölgenin ortasındaki büyük sandıkta"
+     "İlk skill gem'in zone'un ortasındaki büyük chest'te"
     ],
     "en": [
      "Open the large chest mid-zone for your first skill gem"
@@ -39,7 +39,7 @@
    "town": true,
    "optional": false,
    "objective": {
-    "tr": "Act 1 kasabası. Renly, Una ve Finn ile konuş; Clearfell'e devam et.",
+    "tr": "Act 1 town'u. Renly, Una ve Finn ile konuş; Clearfell'e devam et.",
     "en": "Act 1 town. Talk to Renly, Una and Finn; continue to Clearfell."
    },
    "rewards": {
@@ -75,8 +75,8 @@
    },
    "tips": {
     "tr": [
-     "Head of the Winter Wolf'u hemen kullan; direnç ancak tüketince sayılır",
-     "Mud Burrow girişi burada (isteğe bağlı)"
+     "Head of the Winter Wolf'u hemen kullan; resistance ancak kullanınca sayılır",
+     "Mud Burrow girişi burada (opsiyonel)"
     ],
     "en": [
      "Use the Head of the Winter Wolf right away; the resistance only counts once consumed",
@@ -93,7 +93,7 @@
    "town": false,
    "optional": true,
    "objective": {
-    "tr": "İsteğe bağlı: The Devourer'ı öldür (Treacherous Ground).",
+    "tr": "Opsiyonel: The Devourer'ı öldür (Treacherous Ground).",
     "en": "Optional: kill The Devourer (Treacherous Ground)."
    },
    "rewards": {
@@ -108,7 +108,7 @@
    },
    "tips": {
     "tr": [
-     "İsteğe bağlı, atlanabilir"
+     "Opsiyonel, atlanabilir"
     ],
     "en": [
      "Optional zone, can skip"
@@ -124,7 +124,7 @@
    "town": false,
    "optional": false,
    "objective": {
-    "tr": "Secrets in the Dark görevini başlat; Red Vale'e git, sonra dönüp Grim Tangle'a gir.",
+    "tr": "Secrets in the Dark quest'ini başlat; Red Vale'e git, sonra dönüp Grim Tangle'a gir.",
     "en": "Start Secrets in the Dark; go to the Red Vale, then return and enter the Grim Tangle."
    },
    "rewards": {
@@ -137,7 +137,7 @@
    },
    "tips": {
     "tr": [
-     "The Brambleghast ve Areagne isteğe bağlı bosslar"
+     "The Brambleghast ve Areagne opsiyonel boss'lar"
     ],
     "en": [
      "The Brambleghast and Areagne are optional bosses"
@@ -174,7 +174,7 @@
    "town": false,
    "optional": true,
    "objective": {
-    "tr": "Conquerors league savaşı: birliklerini yerleştir ve Count's Vanguard kampına saldır (Varric'in ilk görevi).",
+    "tr": "Conquerors league savaşı: birliklerini yerleştir ve Count's Vanguard kampına saldır (Varric'in ilk quest'i).",
     "en": "Conquerors league battle: deploy your troops and strike the Count's Vanguard camp (Varric's first mission)."
    },
    "rewards": {
@@ -183,7 +183,7 @@
    },
    "tips": {
     "tr": [
-     "League içeriği, kampanya için gerekli değil"
+     "League mekaniği, campaign için gerekli değil"
     ],
     "en": [
      "League content, not needed for the campaign"
@@ -208,7 +208,7 @@
    },
    "tips": {
     "tr": [
-     "Ervig, the Rotten Druid isteğe bağlı"
+     "Ervig, the Rotten Druid opsiyonel"
     ],
     "en": [
      "Ervig, the Rotten Druid is optional"
@@ -304,7 +304,7 @@
    },
    "rewards": {
     "tr": [
-     "Book of Specialisation: 2 silah seti pasif puanı"
+     "Book of Specialisation: 2 weapon set passive point"
     ],
     "en": [
      "Book of Specialisation: 2 Weapon Set Passive Skill Points (The Crowbell)"
@@ -312,7 +312,7 @@
    },
    "tips": {
     "tr": [
-     "Freythorn (isteğe bağlı, +30 Spirit) buradan ayrılıyor"
+     "Freythorn'a (opsiyonel, +30 Spirit) buradan gidiliyor"
     ],
     "en": [
      "Freythorn (optional, +30 Spirit) branches off here"
@@ -328,7 +328,7 @@
    "town": false,
    "optional": true,
    "objective": {
-    "tr": "İsteğe bağlı: Ominous Altar'ları tamamla ve The King in the Mists'i öldür.",
+    "tr": "Opsiyonel: Ominous Altar'ları tamamla ve The King in the Mists'i öldür.",
     "en": "Optional: complete the Ominous Altars and kill The King in the Mists."
    },
    "rewards": {
@@ -345,7 +345,7 @@
    },
    "tips": {
     "tr": [
-     "Yapmaya değer: Spirit ancak skull'ı kullanınca sayılır"
+     "Yapmaya değer; Spirit ancak skull'ı kullanınca sayılır"
     ],
     "en": [
      "Worth doing: Spirit counts only after you use the skull"
@@ -366,7 +366,7 @@
    },
    "rewards": {
     "tr": [
-     "Book of Specialisation: 2 silah seti pasif puanı"
+     "Book of Specialisation: 2 weapon set passive point"
     ],
     "en": [
      "Book of Specialisation: 2 Weapon Set Passive Skill Points (The Lost Lute)"
@@ -399,7 +399,7 @@
    },
    "tips": {
     "tr": [
-     "Renly için Forge'u bulmak (isteğe bağlı) Salvage Bench'i açar"
+     "Renly için Forge'u bulursan (opsiyonel) Salvage Bench açılır"
     ],
     "en": [
      "Finding the Forge (optional) for Renly unlocks the Salvage Bench"
@@ -415,7 +415,7 @@
    "town": false,
    "optional": false,
    "objective": {
-    "tr": "Surları geçip Ogham Manor'a git.",
+    "tr": "Ramparts'ı geçip Ogham Manor'a git.",
     "en": "Cross the ramparts to Ogham Manor."
    },
    "rewards": {
@@ -451,7 +451,7 @@
    },
    "tips": {
     "tr": [
-     "Candlemass isteğe bağlı ama kalıcı Life verir"
+     "Candlemass opsiyonel ama kalıcı Life veriyor"
     ],
     "en": [
      "Candlemass is optional but gives permanent Life"
@@ -492,7 +492,7 @@
    "town": true,
    "optional": false,
    "objective": {
-    "tr": "Act 2 kasabası (hareketli kervan); Desert Map ile yolculuk et. Kum fırtınalarını Horn of the Vastiri ile dağıt.",
+    "tr": "Act 2 town'u (hareketli caravan); Desert Map ile yolculuk et. Kum fırtınalarını Horn of the Vastiri ile dağıt.",
     "en": "Act 2 town (moving caravan); travel by the Desert Map. Sound the Horn of the Vastiri to clear sandstorms."
    },
    "rewards": {
@@ -517,7 +517,7 @@
    "town": false,
    "optional": false,
    "objective": {
-    "tr": "Ocağı geçip Mawdun Mine'a git.",
+    "tr": "Quarry'yi geçip Mawdun Mine'a git.",
     "en": "Cross the quarry to Mawdun Mine."
    },
    "rewards": {
@@ -547,7 +547,7 @@
    },
    "tips": {
     "tr": [
-     "Ateş bossu: fire resistance ya da Ruby Charm getir"
+     "Fire hasarı vuran boss: fire resistance'ını yükselt ya da Ruby Charm getir"
     ],
     "en": [
      "Fire boss: bring fire resistance or a Ruby Charm"
@@ -605,7 +605,7 @@
    },
    "tips": {
     "tr": [
-     "L'im the Impaler isteğe bağlı"
+     "L'im the Impaler opsiyonel"
     ],
     "en": [
      "L'im the Impaler is optional"
@@ -655,7 +655,7 @@
    },
    "tips": {
     "tr": [
-     "Valley of the Titans sunağı için Sun Clan Relic burada"
+     "Valley of the Titans'taki altar için Sun Clan Relic burada"
     ],
     "en": [
      "Find the Sun Clan Relic here for the Valley of the Titans altar"
@@ -671,7 +671,7 @@
    "town": false,
    "optional": true,
    "objective": {
-    "tr": "Well of Souls'a giden isteğe bağlı Abyss yan bölgesi.",
+    "tr": "Well of Souls'a giden opsiyonel Abyss zone'u.",
     "en": "Optional Abyss side area leading to the Well of Souls."
    },
    "rewards": {
@@ -680,7 +680,7 @@
    },
    "tips": {
     "tr": [
-     "İsteğe bağlı, atlanabilir"
+     "Opsiyonel, atlanabilir"
     ],
     "en": [
      "Optional, can skip"
@@ -696,7 +696,7 @@
    "town": false,
    "optional": true,
    "objective": {
-    "tr": "İsteğe bağlı Abyss merkezi (The Well of Souls: Abyssal yarıkların kaynağını bul).",
+    "tr": "Opsiyonel Abyss hub'ı (The Well of Souls: Abyssal yarıkların kaynağını bul).",
     "en": "Optional Abyss hub (The Well of Souls quest: find the source of the Abyssal fissures)."
    },
    "rewards": {
@@ -705,7 +705,7 @@
    },
    "tips": {
     "tr": [
-     "Kampanya bölgesi değil"
+     "Campaign zone'u değil"
     ],
     "en": [
      "Not a campaign zone"
@@ -726,7 +726,7 @@
    },
    "rewards": {
     "tr": [
-     "Kabala, Constrictor Queen: 2 silah seti pasif puanı"
+     "Kabala, Constrictor Queen: 2 weapon set passive point"
     ],
     "en": [
      "Kabala, Constrictor Queen: 2 Weapon Set Passive Skill Points"
@@ -734,7 +734,7 @@
    },
    "tips": {
     "tr": [
-     "Kabala isteğe bağlı ama 2 silah seti puanı veriyor"
+     "Kabala opsiyonel ama 2 weapon set passive point veriyor"
     ],
     "en": [
      "Kabala is optional but gives 2 weapon set points"
@@ -790,7 +790,7 @@
    },
    "tips": {
     "tr": [
-     "Ateş dövüşü: fire resistance eksikse Ruby Ring'i al"
+     "Fire hasarlı dövüş: fire resistance'ın eksikse Ruby Ring'i al"
     ],
     "en": [
      "Fire fight: take the Ruby Ring if you lack fire resistance"
@@ -819,7 +819,7 @@
    },
    "tips": {
     "tr": [
-     "Sunak waypoint'in yanında; seçim sonradan değiştirilebilir"
+     "Altar waypoint'in yanında; seçimi sonradan değiştirebilirsin"
     ],
     "en": [
      "The altar is near the waypoint; the choice can be changed later"
@@ -865,7 +865,7 @@
    },
    "rewards": {
     "tr": [
-     "Final Letter (Tradition's Toll): Book of Specialisation, 2 silah seti pasif puanı"
+     "Final Letter (Tradition's Toll): Book of Specialisation, 2 weapon set passive point"
     ],
     "en": [
      "Final Letter (Tradition's Toll): Book of Specialisation, 2 Weapon Set Passive Skill Points"
@@ -915,7 +915,7 @@
    },
    "rewards": {
     "tr": [
-     "Sisters of Garukhan sunağı: +%10 Lightning Resistance"
+     "Sisters of Garukhan altar'ı: +%10 Lightning Resistance"
     ],
     "en": [
      "Sisters of Garukhan shrine: +10% Lightning Resistance"
@@ -935,12 +935,12 @@
    "town": false,
    "optional": true,
    "objective": {
-    "tr": "Ascendancy denemesi (Trial of the Sekhemas); Djinn Barya gerekli.",
+    "tr": "Ascendancy trial'ı (Trial of the Sekhemas); Djinn Barya gerekli.",
     "en": "Ascendancy trial (Trial of the Sekhemas); needs the Djinn Barya."
    },
    "rewards": {
     "tr": [
-     "İlk tamamlama: ilk Ascension (Ascendancy puanları)"
+     "İlk bitirişte: ilk Ascension (Ascendancy point'leri)"
     ],
     "en": [
      "First completion: first Ascension (Ascendancy points)"
@@ -948,7 +948,7 @@
    },
    "tips": {
     "tr": [
-     "Hikâye için gerekli değil; gerekirse seviye atlayıp dön"
+     "Campaign için şart değil; zorlanırsan level kasıp sonra gel"
     ],
     "en": [
      "Not required for story; come back overleveled if needed"
@@ -973,7 +973,7 @@
    },
    "tips": {
     "tr": [
-     "Act 2'nin son bossu: önce seviye atla ve ekipmanını güçlendir"
+     "Act 2'nin son bossu: girmeden önce level kas ve gear'ını yükselt"
     ],
     "en": [
      "Final Act 2 boss: level up and upgrade gear first"
@@ -989,12 +989,12 @@
    "town": false,
    "optional": false,
    "objective": {
-    "tr": "Bataklığı geçip Ziggurat Encampment'a git.",
+    "tr": "Marsh'ı geçip Ziggurat Encampment'a git.",
     "en": "Cross the marsh to the Ziggurat Encampment."
    },
    "rewards": {
     "tr": [
-     "Uncut Skill Gem (Rootdredge, isteğe bağlı)"
+     "Uncut Skill Gem (Rootdredge, opsiyonel)"
     ],
     "en": [
      "Uncut Skill Gem (Rootdredge, optional)"
@@ -1014,7 +1014,7 @@
    "town": true,
    "optional": false,
    "objective": {
-    "tr": "Act 3 kasabası. Ziggurat'ın dibindeki Alva seni daha sonra Drowned City'ye götürür.",
+    "tr": "Act 3 town'u. Ziggurat'ın dibindeki Alva seni ileride Drowned City'ye götürür.",
     "en": "Act 3 town. Alva at the base of the Ziggurat later takes you to the Drowned City."
    },
    "rewards": {
@@ -1027,7 +1027,7 @@
    },
    "tips": {
     "tr": [
-     "Servi item'ları disenchant eder"
+     "Servi item'larını disenchant eder"
     ],
     "en": [
      "Servi disenchants items"
@@ -1048,7 +1048,7 @@
    },
    "rewards": {
     "tr": [
-     "Mighty Silverfist: 2 silah seti pasif puanı"
+     "Mighty Silverfist: 2 weapon set passive point"
     ],
     "en": [
      "Mighty Silverfist: 2 Weapon Set Passive Skill Points"
@@ -1072,12 +1072,12 @@
    "town": false,
    "optional": true,
    "objective": {
-    "tr": "İsteğe bağlı: zehri al (The Slithering Dead) ve Servi'ye götür.",
+    "tr": "Opsiyonel: zehri al (The Slithering Dead) ve Servi'ye götür.",
     "en": "Optional: get the venom (The Slithering Dead) and bring it to Servi."
    },
    "rewards": {
     "tr": [
-     "Kalıcı seçim: %25 Stun Threshold, %30 Elemental Ailment Threshold ya da %25 Mana Regeneration"
+     "Kalıcı bonus seçimi: %25 Stun Threshold, %30 Elemental Ailment Threshold ya da %25 Mana Regeneration"
     ],
     "en": [
      "Permanent choice: 25% Stun Threshold, 30% Elemental Ailment Threshold or 25% Mana Regeneration"
@@ -1085,7 +1085,7 @@
    },
    "tips": {
     "tr": [
-     "Seçim sonradan değiştirilemez"
+     "Bu seçimi sonradan değiştiremezsin"
     ],
     "en": [
      "Choice cannot be changed later"
@@ -1101,7 +1101,7 @@
    "town": false,
    "optional": false,
    "objective": {
-    "tr": "Chimeral Wetlands'a geç; sonra dönüp Stone Altar'da Matlan Waterways'i yükselt.",
+    "tr": "Chimeral Wetlands'a geç; sonra dönüp Stone Altar'ı kullanarak Matlan Waterways'i aç.",
     "en": "Cross to the Chimeral Wetlands; later return to raise the Matlan Waterways at the Stone Altar."
    },
    "rewards": {
@@ -1110,7 +1110,7 @@
    },
    "tips": {
     "tr": [
-     "Matlan Waterways girişi Zicoatl'dan sonra açılır (sunakta Alva'yı çağır)"
+     "Matlan Waterways girişi Zicoatl'dan sonra açılır (altar'da Alva'yı çağır)"
     ],
     "en": [
      "The Matlan Waterways entrance surfaces after Zicoatl (summon Alva at the altar)"
@@ -1156,7 +1156,7 @@
    },
    "rewards": {
     "tr": [
-     "The Flame Core: +%10 Fire Resistance (Blackjaw, the Remnant, isteğe bağlı)"
+     "The Flame Core: +%10 Fire Resistance (Blackjaw, the Remnant, opsiyonel)"
     ],
     "en": [
      "The Flame Core: +10% Fire Resistance (Blackjaw, the Remnant, optional)"
@@ -1185,7 +1185,7 @@
    },
    "tips": {
     "tr": [
-     "Kampanya bölgesi değil"
+     "Campaign zone'u değil"
     ],
     "en": [
      "Not a campaign zone"
@@ -1201,12 +1201,12 @@
    "town": false,
    "optional": true,
    "objective": {
-    "tr": "Ascendancy denemesi (Trial of Chaos).",
+    "tr": "Ascendancy trial'ı (Trial of Chaos).",
     "en": "Ascendancy trial (Trial of Chaos)."
    },
    "rewards": {
     "tr": [
-     "İlk tamamlama: ilk Ascension (Ascendancy puanları)"
+     "İlk bitirişte: ilk Ascension (Ascendancy point'leri)"
     ],
     "en": [
      "First completion: first Ascension (Ascendancy points)"
@@ -1230,7 +1230,7 @@
    "town": false,
    "optional": false,
    "objective": {
-    "tr": "Jeneratörlere iki Medium Soul Core yerleştir ve Zicoatl, Warden of the Core'u öldür.",
+    "tr": "Generator'lara iki Medium Soul Core yerleştir ve Zicoatl, Warden of the Core'u öldür.",
     "en": "Place two Medium Soul Cores in the generators and kill Zicoatl, Warden of the Core."
    },
    "rewards": {
@@ -1239,7 +1239,7 @@
    },
    "tips": {
     "tr": [
-     "Zicoatl, Infested Barrens sunağı için gereken Large Soul Core'u düşürür"
+     "Zicoatl, Infested Barrens'taki altar için gereken Large Soul Core'u düşürür"
     ],
     "en": [
      "Zicoatl drops the Large Soul Core needed at the Infested Barrens altar"
@@ -1264,7 +1264,7 @@
    },
    "tips": {
     "tr": [
-     "Azak Bog (isteğe bağlı, +30 Spirit) buraya bağlı"
+     "Azak Bog'a (opsiyonel, +30 Spirit) buradan gidiliyor"
     ],
     "en": [
      "The Azak Bog (optional, +30 Spirit) connects here"
@@ -1280,7 +1280,7 @@
    "town": false,
    "optional": true,
    "objective": {
-    "tr": "İsteğe bağlı: Ignagduk, the Bog Witch'i öldür (Tribal Vengeance).",
+    "tr": "Opsiyonel: Ignagduk, the Bog Witch'i öldür (Tribal Vengeance).",
     "en": "Optional: kill Ignagduk, the Bog Witch (Tribal Vengeance)."
    },
    "rewards": {
@@ -1297,7 +1297,7 @@
    },
    "tips": {
     "tr": [
-     "Spirit için yapmaya değer"
+     "Spirit için kesinlikle yap"
     ],
     "en": [
      "Worth doing for the Spirit"
@@ -1322,8 +1322,8 @@
    },
    "tips": {
     "tr": [
-     "Turkuaz kürelerin içinde çok durma (boğulma)",
-     "Molten Vault isteğe bağlı yan bölge"
+     "Turkuaz baloncukların içinde fazla kalma (boğulursun)",
+     "Molten Vault opsiyonel yan zone"
     ],
     "en": [
      "Don't stand in the teal orbs too long (drowning)",
@@ -1340,7 +1340,7 @@
    "town": false,
    "optional": true,
    "objective": {
-    "tr": "İsteğe bağlı: Mektul, the Forgemaster'ı öldür (Treasures of Utzaal).",
+    "tr": "Opsiyonel: Mektul, the Forgemaster'ı öldür (Treasures of Utzaal).",
     "en": "Optional: kill Mektul, the Forgemaster (Treasures of Utzaal)."
    },
    "rewards": {
@@ -1357,7 +1357,7 @@
    },
    "tips": {
     "tr": [
-     "İsteğe bağlı, atlanabilir"
+     "Opsiyonel, atlanabilir"
     ],
     "en": [
      "Optional, can skip"
@@ -1428,7 +1428,7 @@
    },
    "tips": {
     "tr": [
-     "Aggorat sunağı için Sacrificial Heart'ı al (Vaal Goliath)"
+     "Aggorat'taki altar için Sacrificial Heart'ı al (Vaal Goliath'tan düşer)"
     ],
     "en": [
      "Take the Sacrificial Heart (Vaal Goliath) for the Aggorat altar"
@@ -1449,7 +1449,7 @@
    },
    "rewards": {
     "tr": [
-     "Sacrificial Dais: 2 silah seti pasif puanı"
+     "Sacrificial Dais: 2 weapon set passive point"
     ],
     "en": [
      "Sacrificial Dais: 2 Weapon Set Passive Skill Points"
@@ -1457,7 +1457,7 @@
    },
    "tips": {
     "tr": [
-     "Sacrificial Heart'ı sunakta kullan"
+     "Sacrificial Heart'ı altar'da kullan"
     ],
     "en": [
      "Use the Sacrificial Heart on the altar"
@@ -1494,7 +1494,7 @@
    "town": true,
    "optional": false,
    "objective": {
-    "tr": "Act 4 kasabası. Makoru ile adalara yelken aç (The Search).",
+    "tr": "Act 4 town'u. Makoru'nun gemisiyle adalara açıl (The Search).",
     "en": "Act 4 town. Sail to the islands with Makoru (The Search)."
    },
    "rewards": {
@@ -1555,7 +1555,7 @@
    },
    "rewards": {
     "tr": [
-     "Goddess of Justice (Chapel): %30 Life ya da Mana flask iyileşmesi (değiştirilebilir)",
+     "Goddess of Justice (Chapel): %30 Life ya da Mana flask recovery (sonradan değiştirilebilir)",
      "Amber Amulet",
      "Uncut Skill Gem"
     ],
@@ -1567,7 +1567,7 @@
    },
    "tips": {
     "tr": [
-     "İsteğe bağlı ada"
+     "Opsiyonel ada"
     ],
     "en": [
      "Optional island"
@@ -1583,7 +1583,7 @@
    "town": false,
    "optional": true,
    "objective": {
-    "tr": "The Prisoner'ı öldür; yenilenmesini durdurmak için %50/%25/%10 canında balista ile vur.",
+    "tr": "The Prisoner'ı öldür; regen'ini kesmek için HP'si %50/%25/%10'a inince balista ile vur.",
     "en": "Kill The Prisoner; shoot him with a ballista at 50/25/10% HP to stop regen."
    },
    "rewards": {
@@ -1604,7 +1604,7 @@
    "town": false,
    "optional": true,
    "objective": {
-    "tr": "İsteğe bağlı sapak: Ruhaki'nin demirci dükkânı.",
+    "tr": "Opsiyonel: Ruhaki'nin demirci dükkânı.",
     "en": "Optional detour: Ruhaki's blacksmith shop."
    },
    "rewards": {
@@ -1630,7 +1630,7 @@
    },
    "rewards": {
     "tr": [
-     "Shark Fin'i Kaimana'ya ver: kalıcı savunma bonusu seçimi",
+     "Shark Fin'i Kaimana'ya ver: kalıcı defence bonusu seçimi",
      "Uncut Skill Gem"
     ],
     "en": [
@@ -1657,7 +1657,7 @@
    },
    "rewards": {
     "tr": [
-     "Pearlescent Amulet (Siren Pearl, isteğe bağlı)"
+     "Pearlescent Amulet (Siren Pearl, opsiyonel)"
     ],
     "en": [
      "Pearlescent Amulet (Siren Pearl, optional)"
@@ -1686,7 +1686,7 @@
    },
    "rewards": {
     "tr": [
-     "Sulphite Potion ve Uncut Skill Gem (The Blind Beast, isteğe bağlı)"
+     "Sulphite Potion ve Uncut Skill Gem (The Blind Beast, opsiyonel)"
     ],
     "en": [
      "Sulphite Potion and Uncut Skill Gem (The Blind Beast, optional)"
@@ -1715,7 +1715,7 @@
    },
    "tips": {
     "tr": [
-     "Trial of the Ancestors'ı başlatmak için kafesteki adamı kurtar"
+     "Trial of the Ancestors'ı açmak için kafesteki adamı kurtar"
     ],
     "en": [
      "Free the caged man to start the Trial of the Ancestors"
@@ -1773,7 +1773,7 @@
    },
    "tips": {
     "tr": [
-     "Direncin cap'in altındaysa resistance'ı seç"
+     "Resistance'ların cap'in altındaysa resistance'ı seç"
     ],
     "en": [
      "Take resistances if you are below cap"
@@ -1794,7 +1794,7 @@
    },
    "rewards": {
     "tr": [
-     "2 silah seti pasif puanı",
+     "2 weapon set passive point",
      "Tattoo of Hinekora"
     ],
     "en": [
@@ -1846,7 +1846,7 @@
    },
    "rewards": {
     "tr": [
-     "2 silah seti pasif puanı (Omniphobia'dan sonra)",
+     "2 weapon set passive point (Omniphobia'dan sonra)",
      "Uncut Skill Gem"
     ],
     "en": [
@@ -1868,7 +1868,7 @@
    "town": false,
    "optional": true,
    "objective": {
-    "tr": "İsteğe bağlı Expedition adası: Dannig'i çağır ve patlayıcıları patlat.",
+    "tr": "Opsiyonel Expedition adası: Dannig'i çağır ve patlayıcıları patlat.",
     "en": "Optional Expedition island: summon Dannig and blow up the explosives."
    },
    "rewards": {
@@ -1969,7 +1969,7 @@
    },
    "tips": {
     "tr": [
-     "Meeting House sandıkları: iyi son yükseltmeler"
+     "Meeting House chest'leri: Act sonu için iyi gear çıkabilir"
     ],
     "en": [
      "Meeting House chests: good final upgrades"
@@ -2006,7 +2006,7 @@
    "town": true,
    "optional": false,
    "objective": {
-    "tr": "Act 5 kasabası. Kuyuyu kullan (Restoring the Supply); Varric burada.",
+    "tr": "Act 5 town'u. Kuyuyu kullan (Restoring the Supply); Varric burada.",
     "en": "Act 5 town. Use the well (Restoring the Supply); Varric is here."
    },
    "rewards": {
@@ -2106,12 +2106,12 @@
    "town": false,
    "optional": true,
    "objective": {
-    "tr": "İsteğe bağlı: Thrax, Cyclops of Trarthus'u öldür; hançeri Cedrus'a geri götür.",
+    "tr": "Opsiyonel: Thrax, Cyclops of Trarthus'u öldür; hançeri Cedrus'a geri götür.",
     "en": "Optional: kill Thrax, Cyclops of Trarthus; return the dagger to Cedrus."
    },
    "rewards": {
     "tr": [
-     "Book of Specialisation: 2 silah seti pasif puanı"
+     "Book of Specialisation: 2 weapon set passive point"
     ],
     "en": [
      "Book of Specialisation: 2 Weapon Set Passive Skill Points"
@@ -2119,7 +2119,7 @@
    },
    "tips": {
     "tr": [
-     "Puanlar için yapmaya değer"
+     "Passive point'ler için yapmaya değer"
     ],
     "en": [
      "Worth doing for the points"
@@ -2165,7 +2165,7 @@
    },
    "tips": {
     "tr": [
-     "Blighted Crypt girişi (+40 Spirit) burada"
+     "Blighted Crypt girişi burada (+40 Spirit)"
     ],
     "en": [
      "Blighted Crypt entrance (+40 Spirit) is here"
@@ -2181,7 +2181,7 @@
    "town": false,
    "optional": true,
    "objective": {
-    "tr": "İsteğe bağlı: Elwynian'ı çağır ve Heart of the Blight'ı yok et.",
+    "tr": "Opsiyonel: Elwynian'ı çağır ve Heart of the Blight'ı yok et.",
     "en": "Optional: summon Elwynian and destroy the Heart of the Blight."
    },
    "rewards": {
@@ -2196,7 +2196,7 @@
    },
    "tips": {
     "tr": [
-     "Skull'ı hemen kullan; Spirit ancak tüketince sayılır"
+     "Skull'ı hemen kullan; Spirit ancak kullanınca sayılır"
     ],
     "en": [
      "Use the skull right away; Spirit counts only once consumed"
@@ -2212,7 +2212,7 @@
    "town": false,
    "optional": false,
    "objective": {
-    "tr": "Bahçeleri geçip Fallen Estates'e git.",
+    "tr": "Gardens'ı geçip Fallen Estates'e git.",
     "en": "Cross the gardens to the Fallen Estates."
    },
    "rewards": {
@@ -2221,7 +2221,7 @@
    },
    "tips": {
     "tr": [
-     "Unfinished Match sandıkları Greater Rune verir"
+     "Unfinished Match chest'leri Greater Rune verir"
     ],
     "en": [
      "Unfinished Match chests give a Greater Rune"
@@ -2271,7 +2271,7 @@
    },
    "tips": {
     "tr": [
-     "Her katta iki büst var, minimapte işaretli"
+     "Her katta iki büst var, minimap'te işaretli"
     ],
     "en": [
      "Two busts per floor, marked on the minimap"
@@ -2312,12 +2312,12 @@
    "town": false,
    "optional": true,
    "objective": {
-    "tr": "İsteğe bağlı: önce Madam Valora'yı, sonra Armando, the Showman'ı öldür.",
+    "tr": "Opsiyonel: önce Madam Valora'yı, sonra Armando, the Showman'ı öldür.",
     "en": "Optional: kill Madam Valora, then Armando, the Showman."
    },
    "rewards": {
     "tr": [
-     "Book of Specialisation: 2 silah seti pasif puanı",
+     "Book of Specialisation: 2 weapon set passive point",
      "5 Rogue's Marker"
     ],
     "en": [
@@ -2327,7 +2327,7 @@
    },
    "tips": {
     "tr": [
-     "Puanlar için yapmaya değer"
+     "Passive point'ler için yapmaya değer"
     ],
     "en": [
      "Worth doing for the points"
@@ -2343,7 +2343,7 @@
    "town": false,
    "optional": true,
    "objective": {
-    "tr": "Conquerors league savaşı: Order'ın köle ocağını yok et.",
+    "tr": "Conquerors league savaşı: Order'ın köle quarry'sini yok et.",
     "en": "Conquerors league battle: destroy the Order's slave quarry."
    },
    "rewards": {
@@ -2352,7 +2352,7 @@
    },
    "tips": {
     "tr": [
-     "League içeriği, kampanya için gerekli değil"
+     "League mekaniği, campaign için gerekli değil"
     ],
     "en": [
      "League content, not needed for the campaign"
@@ -2440,7 +2440,7 @@
    },
    "tips": {
     "tr": [
-     "Önce Lightning ve Fire resistance'ı cap'le"
+     "Girmeden önce Lightning ve Fire resistance'ını cap'le"
     ],
     "en": [
      "Cap Lightning and Fire resistance first"
@@ -2456,7 +2456,7 @@
    "town": true,
    "optional": false,
    "objective": {
-    "tr": "Act 6 kasabası; Corrupted Expanse'e gir.",
+    "tr": "Act 6 town'u; Corrupted Expanse'e gir.",
     "en": "Act 6 town; enter the Corrupted Expanse."
    },
    "rewards": {
@@ -2477,7 +2477,7 @@
    "town": false,
    "optional": false,
    "objective": {
-    "tr": "Merkez: Asala's, Doryani's ve Tavakai's Dream'e gir (sıra fark etmez), sonra Oriana's Dream.",
+    "tr": "Hub: Asala's, Doryani's ve Tavakai's Dream'e gir (sıra fark etmez), sonra Oriana's Dream.",
     "en": "Hub: enter Asala's, Doryani's and Tavakai's Dreams (any order), then Oriana's."
    },
    "rewards": {
@@ -2566,7 +2566,7 @@
    },
    "rewards": {
     "tr": [
-     "2 silah seti pasif puanı"
+     "2 weapon set passive point"
     ],
     "en": [
      "2 Weapon Set Passive Skill Points"
@@ -2574,7 +2574,7 @@
    },
    "tips": {
     "tr": [
-     "Ancak diğer üç rüya bitince açılır"
+     "Ancak diğer üç dream bitince açılır"
     ],
     "en": [
      "Opens only after the other three dreams"
@@ -2611,12 +2611,12 @@
    "town": false,
    "optional": false,
    "objective": {
-    "tr": "Kampanyayı bitirmek için The Beast'i öldür (3 aşama).",
+    "tr": "Campaign'i bitirmek için The Beast'i öldür (3 faz).",
     "en": "Kill The Beast (3 phases) to finish the campaign."
    },
    "rewards": {
     "tr": [
-     "2 silah seti pasif puanı"
+     "2 weapon set passive point"
     ],
     "en": [
      "2 Weapon Set Passive Skill Points"
@@ -2624,7 +2624,7 @@
    },
    "tips": {
     "tr": [
-     "Önce tüm resistance'ları cap'le"
+     "Girmeden önce tüm resistance'larını cap'le"
     ],
     "en": [
      "Cap all resistances first"
@@ -2640,7 +2640,7 @@
    "town": true,
    "optional": false,
    "objective": {
-    "tr": "Endgame kasabası. İlk Waystone'un için Doryani ile konuş.",
+    "tr": "Endgame town'u. İlk Waystone'un için Doryani ile konuş.",
     "en": "Endgame town. Talk to Doryani for your first Waystone."
    },
    "rewards": {

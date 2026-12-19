@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import Tx from "$lib/components/Tx.svelte";
   import { onMount } from "svelte";
   import { fade, fly } from "svelte/transition";
   import Icon from "$lib/components/Icon.svelte";
@@ -19,6 +20,23 @@
   let query = $state("");
   let sort = $state<Sort>("value");
   let limit = $state(80);
+  let opening = $state<string | null>(null);
+
+  /** Item'ın trade sayfasını tarayıcıda açar. Pahalı itemlar divine, diğerleri exalted karşılığında aranır. */
+  async function open(i: MarketItem) {
+    if (opening) return;
+    const key = i.category + i.id;
+    opening = key;
+    error = null;
+    const have = data && data.divineEx > 0 && i.valueEx >= data.divineEx ? "divine" : "exalted";
+    try {
+      await api.openMarketItem(i.name, have);
+    } catch (e) {
+      error = errorCode(e);
+    } finally {
+      opening = null;
+    }
+  }
 
   async function load(force = false) {
     if (loading) return;
@@ -100,6 +118,7 @@
   }
 
   function errorText(code: string): string {
+    if (code.startsWith("rate-limited:")) return $t("price.rateLimited", { s: code.split(":")[1] });
     return code === "network" ? $t("err.network") : `${$t("market.error")} (${code})`;
   }
 </script>
@@ -149,13 +168,18 @@
     {:else if data}
       <div class="head">
         <span></span>
-        <span>{$t("market.item")}</span>
-        <span class="r">{$t("market.price")}</span>
-        <span class="r">{$t("market.change")}</span>
-        <span class="r vol">{$t("market.volume")}</span>
+        <span><Tx text={$t("market.item")} /></span>
+        <span class="r"><Tx text={$t("market.price")} /></span>
+        <span class="r"><Tx text={$t("market.change")} /></span>
+        <span class="r vol"><Tx text={$t("market.volume")} /></span>
+        <span></span>
       </div>
       {#each shown as i (i.category + i.id)}
-        <div class="row">
+        <button
+          class={["row", { busy: opening === i.category + i.id }]}
+          onclick={() => open(i)}
+          title={$t("market.open")}
+        >
           <span class="ico">{#if i.image}<img src={i.image} alt="" loading="lazy" />{/if}</span>
           <span class="nm">
             <span class="name" lang="en">{i.name}</span>
@@ -180,7 +204,8 @@
             {/if}
           </span>
           <span class="r vol faint">{i.volumeDiv > 0 ? `${nf(i.volumeDiv >= 10 ? 0 : 1).format(i.volumeDiv)} div` : "—"}</span>
-        </div>
+          <span class="go"><Icon name="external" size={13} /></span>
+        </button>
       {:else}
         <p class="none">{$t("market.none")}</p>
       {/each}
@@ -301,7 +326,7 @@
   .head,
   .row {
     display: grid;
-    grid-template-columns: 36px minmax(0, 1fr) 150px 120px 90px;
+    grid-template-columns: 36px minmax(0, 1fr) 150px 120px 90px 16px;
     align-items: center;
     gap: 12px;
   }
@@ -318,8 +343,15 @@
     color: var(--text-faint);
   }
   .row {
+    width: 100%;
     padding: 6px 8px;
+    border: 1px solid transparent;
     border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
     animation: rowIn 260ms var(--ease-out) both;
     transition: background 150ms ease;
   }
@@ -331,6 +363,28 @@
   }
   .row:hover {
     background: rgba(255, 255, 255, 0.035);
+    border-color: var(--line);
+  }
+  .row:active {
+    transform: scale(0.995);
+  }
+  .row.busy {
+    animation: pulse 1s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    50% {
+      background: rgba(201, 166, 94, 0.1);
+    }
+  }
+  .go {
+    color: var(--text-faint);
+    opacity: 0;
+    transition: opacity 150ms ease;
+  }
+  .row:hover .go,
+  .row.busy .go {
+    opacity: 1;
+    color: var(--gold);
   }
   .r {
     text-align: right;
@@ -431,7 +485,7 @@
   @media (max-width: 900px) {
     .head,
     .row {
-      grid-template-columns: 36px minmax(0, 1fr) 130px 110px;
+      grid-template-columns: 36px minmax(0, 1fr) 130px 110px 16px;
     }
     .vol {
       display: none;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Tx from "$lib/components/Tx.svelte";
   import { onMount } from "svelte";
   import { fly, fade, scale } from "svelte/transition";
   import Icon from "$lib/components/Icon.svelte";
@@ -119,7 +120,7 @@
 <section class="page">
   <header class="top" in:fly={{ y: -8, duration: 300 }}>
     <div>
-      <h1>{$t("stash.title")}</h1>
+      <h1><Tx text={$t("stash.title")} /></h1>
       {#if data}
         <p class="sub" in:fade>
           {$t("stash.sub", {
@@ -151,7 +152,7 @@
     <div class="card ornate need" in:fly={{ y: 10, duration: 320 }}>
       <Icon name="key" size={22} />
       <div class="need-body">
-        <h2>{$t("stash.needAccount")}</h2>
+        <h2><Tx text={$t("stash.needAccount")} /></h2>
         <p class="faint">{$t("stash.needAccountHint")}</p>
         <form
           class="acc-row"
@@ -186,13 +187,13 @@
     {:else if data && data.listings.length === 0}
       <div class="card ornate empty" in:fly={{ y: 10, duration: 320 }}>
         <Icon name="chest" size={28} />
-        <h2>{$t("stash.empty")}</h2>
+        <h2><Tx text={$t("stash.empty")} /></h2>
         <p class="faint">{$t("stash.emptyHint")}</p>
       </div>
     {:else if data}
       <div class="stats">
         <div class="card stat" in:fly={{ y: 10, duration: 320 }}>
-          <span class="label">{$t("stash.totalValue")}</span>
+          <span class="label"><Tx text={$t("stash.totalValue")} /></span>
           <div class="big">
             {#if data.divineEx && data.totalEx >= data.divineEx}
               {nf2.format(data.totalEx / data.divineEx)} <small>div</small>
@@ -204,11 +205,11 @@
           {#if unpricedCount > 0}<span class="faint small">{$t("stash.unpriced", { n: unpricedCount })}</span>{/if}
         </div>
         <div class="card stat" in:fly={{ y: 10, duration: 320, delay: 60 }}>
-          <span class="label">{$t("stash.listings")}</span>
+          <span class="label"><Tx text={$t("stash.listings")} /></span>
           <div class="big">{data.total}</div>
         </div>
         <div class="card stat" in:fly={{ y: 10, duration: 320, delay: 120 }}>
-          <span class="label">{$t("stash.tabs")}</span>
+          <span class="label"><Tx text={$t("stash.tabs")} /></span>
           <div class="big">{tabs.length}</div>
         </div>
       </div>
@@ -296,7 +297,7 @@
           </div>
 
           <div class="card list">
-            <span class="label">{$t("stash.byValue")}</span>
+            <span class="label"><Tx text={$t("stash.byValue")} /></span>
             <ol>
               {#each byValue as l (l.id)}
                 <li>

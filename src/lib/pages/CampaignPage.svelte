@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Tx from "$lib/components/Tx.svelte";
   import { fly } from "svelte/transition";
   import { tick } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
@@ -53,7 +54,7 @@
 <section class="page">
   <header class="top" in:fly={{ y: -8, duration: 300 }}>
     <div>
-      <h1>{$t("campaign.title")}</h1>
+      <h1><Tx text={$t("campaign.title")} /></h1>
       <p class="sub">
         {$t("campaign.widgetHint", { key: $settings?.hotkeyRouteToggle ?? "Ctrl+Shift+R" })}
       </p>
@@ -68,7 +69,7 @@
           </div>
         {/if}
         <div class="where">
-          <span class="label">{$t("campaign.current")}</span>
+          <span class="label"><Tx text={$t("campaign.current")} /></span>
           <span class="zname" lang="en">{st.areaName ?? currentZone?.name ?? "—"}</span>
         </div>
         {#if gap !== null}
@@ -108,7 +109,7 @@
     <div class="body" in:fly={{ x: 16, duration: 280 }}>
       {#if actRewards.length}
         <div class="act-rewards">
-          <span class="label">{$t("campaign.actRewards")}</span>
+          <span class="label"><Tx text={$t("campaign.actRewards")} /></span>
           <div class="chips">
             {#each actRewards as r}<span class="chip">{r}</span>{/each}
           </div>

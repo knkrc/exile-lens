@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Tx from "$lib/components/Tx.svelte";
   import { onMount } from "svelte";
   import { fly, fade } from "svelte/transition";
   import { t, locale } from "$lib/i18n";
@@ -39,7 +40,7 @@
 
       {#if upcoming.length}
         <div class="next">
-          <span class="label">{$t("campaign.next")}</span>
+          <span class="label"><Tx text={$t("campaign.next")} /></span>
           {#each upcoming as z}
             <div class="nz">
               <span class="nzn" lang="en">{z.name}</span>
