@@ -33,7 +33,7 @@
   </span>
   <div class="zbody">
     <div class="zhead">
-      <span class="zn">{z.name}</span>
+      <span class="zn" lang="en">{z.name}</span>
       <span class="tags">
         {#if z.town}<span class="tag">{$t("campaign.town")}</span>{/if}
         {#if z.optional}<span class="tag opt">{$t("campaign.optional")}</span>{/if}

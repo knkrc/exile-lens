@@ -1,3 +1,4 @@
+mod builds;
 mod campaign;
 mod game;
 mod hotkeys;
@@ -56,6 +57,21 @@ async fn price_check(
     trade
         .price_check(parsed, &league, filters, online_only.unwrap_or(s.online_only))
         .await
+}
+
+#[tauri::command]
+async fn build_popularity(
+    force: Option<bool>,
+    builds: State<'_, builds::Builds>,
+    trade: State<'_, Arc<TradeClient>>,
+) -> CmdResult<builds::Popularity> {
+    builds.popularity(&trade.http, force.unwrap_or(false)).await
+}
+
+// async olmalı: Windows'ta senkron komutta pencere oluşturmak WebView2'yi kilitler.
+#[tauri::command]
+async fn open_guide(app: AppHandle, url: String, external: Option<bool>) -> CmdResult<()> {
+    builds::open_guide(&app, &url, external.unwrap_or(false))
 }
 
 #[tauri::command]
@@ -140,6 +156,7 @@ pub fn run() {
                 }
             });
 
+            app.manage(builds::Builds::default());
             app.manage(campaign::CampaignTracker::new());
             overlay::setup_route_widget(&handle);
             campaign::spawn_watcher(handle.clone());
@@ -162,6 +179,8 @@ pub fn run() {
             price_check,
             hide_overlay,
             campaign_state,
+            build_popularity,
+            open_guide,
             game_focused,
             has_poesessid,
             set_poesessid,

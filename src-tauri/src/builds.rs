@@ -1,0 +1,202 @@
+//! Builds sekmesi: poe.ninja'nın herkese açık ascendancy popülerlik verisi
+//! ve rehber sitelerini (poe.ninja, Mobalytics, Maxroll) uygulama içi bir
+//! tarayıcı penceresinde açma.
+//!
+//! Not: poe.ninja'nın karakter/skill araması `/api/protected/` altında ve
+//! sitenin kendisi için; onu kullanmıyoruz. Mobalytics ve Maxroll'dan veri
+//! çekmiyoruz (Maxroll robots.txt yasaklıyor, Mobalytics bot korumalı);
+//! sadece kullanıcının görüntülemesi için sayfalarını açıyoruz.
+
+use serde::{Deserialize, Serialize};
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder};
+use tokio::sync::Mutex;
+
+const TTL: Duration = Duration::from_secs(10 * 60);
+const INDEX_URL: &str = "https://poe.ninja/poe2/api/data/build-index-state";
+pub const GUIDE_LABEL: &str = "guide";
+
+/// Uygulama içinde açılmasına izin verilen siteler
+const GUIDE_HOSTS: &[&str] = &[
+    "poe.ninja",
+    "mobalytics.gg",
+    "maxroll.gg",
+    "www.pathofexile.com",
+];
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct IndexState {
+    league_builds: Vec<RawLeague>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawLeague {
+    league_name: String,
+    league_url: String,
+    #[serde(default)]
+    total: u64,
+    #[serde(default)]
+    status: i32,
+    #[serde(default)]
+    category: i32,
+    #[serde(default)]
+    hardcore: bool,
+    #[serde(default)]
+    frozen: bool,
+    #[serde(default)]
+    statistics: Vec<ClassStat>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ClassStat {
+    pub class: String,
+    pub percentage: f64,
+    /// 1: yükseliyor, -1: düşüyor, 0: sabit
+    #[serde(default)]
+    pub trend: i32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildLeague {
+    pub name: String,
+    pub url: String,
+    pub total: u64,
+    pub hardcore: bool,
+    pub ssf: bool,
+    pub classes: Vec<ClassStat>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Popularity {
+    pub leagues: Vec<BuildLeague>,
+    /// Unix saniye
+    pub fetched_at: u64,
+}
+
+/// Sadece güncel ana ligler (challenge + Standard); private ve eski ligler hariç.
+fn parse(json: &str) -> Result<Vec<BuildLeague>, String> {
+    let st: IndexState = serde_json::from_str(json).map_err(|e| format!("parse: {e}"))?;
+    Ok(st
+        .league_builds
+        .into_iter()
+        .filter(|l| l.status == 0 && !l.frozen && l.category <= 1 && !l.statistics.is_empty())
+        .map(|l| BuildLeague {
+            ssf: l.league_name.split_whitespace().any(|w| w == "SSF"),
+            name: l.league_name,
+            url: l.league_url,
+            total: l.total,
+            hardcore: l.hardcore,
+            classes: l.statistics,
+        })
+        .collect())
+}
+
+#[derive(Default)]
+pub struct Builds {
+    cache: Mutex<Option<(Instant, Popularity)>>,
+}
+
+impl Builds {
+    pub async fn popularity(&self, http: &reqwest::Client, force: bool) -> Result<Popularity, String> {
+        let mut guard = self.cache.lock().await;
+        if let Some((at, p)) = guard.as_ref() {
+            if !force && at.elapsed() < TTL {
+                return Ok(p.clone());
+            }
+        }
+        let res = http
+            .get(INDEX_URL)
+            .send()
+            .await
+            .map_err(|e| format!("network: {e}"))?
+            .error_for_status()
+            .map_err(|e| format!("http: {e}"))?;
+        let text = res.text().await.map_err(|e| format!("network: {e}"))?;
+        let p = Popularity {
+            leagues: parse(&text)?,
+            fetched_at: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0),
+        };
+        *guard = Some((Instant::now(), p.clone()));
+        Ok(p)
+    }
+}
+
+fn allowed(url: &Url) -> bool {
+    url.scheme() == "https"
+        && url
+            .host_str()
+            .is_some_and(|h| GUIDE_HOSTS.iter().any(|a| h == *a || h.ends_with(&format!(".{a}"))))
+}
+
+/// Rehber sayfasını uygulama içi pencerede (ya da varsayılan tarayıcıda) açar.
+/// Pencere uzak siteyi gösterir ve hiçbir Tauri komutuna erişimi yoktur
+/// (capabilities'te listelenmiyor).
+pub fn open_guide(app: &AppHandle, url: &str, external: bool) -> Result<(), String> {
+    let url: Url = url.parse().map_err(|_| "invalid-url".to_string())?;
+    if !allowed(&url) {
+        return Err("invalid-url".into());
+    }
+    if external {
+        use tauri_plugin_opener::OpenerExt;
+        return app
+            .opener()
+            .open_url(url.as_str(), None::<&str>)
+            .map_err(|e| e.to_string());
+    }
+    if let Some(win) = app.get_webview_window(GUIDE_LABEL) {
+        win.navigate(url).map_err(|e| e.to_string())?;
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+        return Ok(());
+    }
+    WebviewWindowBuilder::new(app, GUIDE_LABEL, WebviewUrl::External(url))
+        .title("Exile Lens · Rehber")
+        .inner_size(1240.0, 820.0)
+        .min_inner_size(720.0, 480.0)
+        .background_color(tauri::window::Color(10, 9, 8, 255))
+        .build()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keeps_only_current_main_leagues() {
+        let json = r#"{"leagueBuilds":[
+          {"leagueName":"Conquerors of Wraeclast","leagueUrl":"cow","total":100,"status":0,"category":0,"hardcore":false,"frozen":false,
+           "statistics":[{"class":"Titan","percentage":12.5,"trend":1}]},
+          {"leagueName":"HC SSF Conquerors of Wraeclast","leagueUrl":"cowhcssf","total":5,"status":0,"category":0,"hardcore":true,"frozen":false,
+           "statistics":[{"class":"Lich","percentage":50,"trend":-1}]},
+          {"leagueName":"Some Private (PL1)","leagueUrl":"pl1","total":9,"status":0,"category":2,"statistics":[{"class":"Lich","percentage":50,"trend":0}]},
+          {"leagueName":"Old","leagueUrl":"old","total":9,"status":1,"category":0,"statistics":[]},
+          {"leagueName":"Early Access","leagueUrl":"ea","total":9,"status":2,"category":1,"frozen":true,"statistics":[]}
+        ]}"#;
+        let l = parse(json).unwrap();
+        assert_eq!(l.len(), 2);
+        assert!(!l[0].ssf && !l[0].hardcore);
+        assert!(l[1].ssf && l[1].hardcore);
+        assert_eq!(l[0].classes[0].class, "Titan");
+    }
+
+    #[test]
+    fn guide_hosts() {
+        let ok = |s: &str| allowed(&s.parse().unwrap());
+        assert!(ok("https://poe.ninja/poe2/builds/x?class=Titan"));
+        assert!(ok("https://mobalytics.gg/poe-2/tier-list"));
+        assert!(ok("https://maxroll.gg/poe2/build-guides"));
+        assert!(!ok("http://poe.ninja/"));
+        assert!(!ok("https://evil-poe.ninja.example.com/"));
+        assert!(!ok("https://example.com/"));
+    }
+}

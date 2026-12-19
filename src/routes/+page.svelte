@@ -8,6 +8,7 @@
   import SettingsPage from "$lib/pages/SettingsPage.svelte";
   import ComingSoon from "$lib/pages/ComingSoon.svelte";
   import CampaignPage from "$lib/pages/CampaignPage.svelte";
+  import BuildsPage from "$lib/pages/BuildsPage.svelte";
   import { loadSettings } from "$lib/stores";
   import { api } from "$lib/api";
   import type { Tab } from "$lib/types";
@@ -38,7 +39,7 @@
           {:else if tab === "stash"}
             <ComingSoon icon="chest" title="stash.title" desc="stash.desc" />
           {:else if tab === "builds"}
-            <ComingSoon icon="swords" title="builds.title" desc="builds.desc" />
+            <BuildsPage />
           {:else if tab === "campaign"}
             <CampaignPage />
           {:else}

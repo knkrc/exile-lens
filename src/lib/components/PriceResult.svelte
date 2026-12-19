@@ -59,7 +59,7 @@
   {#if item}
     <div class="head" in:fade={{ duration: 180 }}>
       <div class="titles">
-        <div class="name {rarityClass}">{title}</div>
+        <div class="name {rarityClass}" lang="en">{title}</div>
         {#if item.name}<div class="base">{item.baseType}</div>{/if}
       </div>
       <div class="chips">

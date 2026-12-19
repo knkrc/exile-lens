@@ -14,7 +14,10 @@
     | "clock"
     | "spark"
     | "key"
-    | "check";
+    | "check"
+    | "refresh"
+    | "up"
+    | "down";
   let { name, size = 18 }: { name: Name; size?: number } = $props();
 </script>
 
@@ -29,7 +32,14 @@
   stroke-linejoin="round"
   aria-hidden="true"
 >
-  {#if name === "coins"}
+  {#if name === "refresh"}
+    <path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v3h3" />
+    <path d="M4 13a8 8 0 0 0 14.6 4.5M20 20v-3h-3" />
+  {:else if name === "up"}
+    <path d="M6 15l6-6 6 6" />
+  {:else if name === "down"}
+    <path d="M6 9l6 6 6-6" />
+  {:else if name === "coins"}
     <ellipse cx="9" cy="7" rx="6" ry="3" />
     <path d="M3 7v5c0 1.7 2.7 3 6 3s6-1.3 6-3V7" />
     <path d="M9 15v2c0 1.7 2.7 3 6 3s6-1.3 6-3v-5c0-1.6-2.4-2.9-5.5-3" />

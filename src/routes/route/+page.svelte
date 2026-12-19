@@ -31,7 +31,7 @@
           <span class="warn">{$t("campaign.underLevel", { n: -gap })}</span>
         {/if}
       </div>
-      <div class="zone">{zone.name}</div>
+      <div class="zone" lang="en">{zone.name}</div>
       {#if loc(zone.objective, $locale)}
         <p class="obj">{loc(zone.objective, $locale)}</p>
       {/if}
@@ -42,7 +42,7 @@
           <span class="label">{$t("campaign.next")}</span>
           {#each upcoming as z}
             <div class="nz">
-              <span class="nzn">{z.name}</span>
+              <span class="nzn" lang="en">{z.name}</span>
               {#if loc(z.objective, $locale)}<span class="nzo">{loc(z.objective, $locale)}</span>{/if}
             </div>
           {/each}

@@ -102,6 +102,26 @@ export interface CheckOptions {
   onlineOnly?: boolean;
 }
 
+export interface ClassStat {
+  class: string;
+  percentage: number;
+  trend: number;
+}
+
+export interface BuildLeague {
+  name: string;
+  url: string;
+  total: number;
+  hardcore: boolean;
+  ssf: boolean;
+  classes: ClassStat[];
+}
+
+export interface Popularity {
+  leagues: BuildLeague[];
+  fetchedAt: number;
+}
+
 export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
@@ -115,6 +135,8 @@ export const api = {
     }),
   hideOverlay: () => invoke<void>("hide_overlay"),
   campaignState: () => invoke<import("./campaign/route").CampaignState>("campaign_state"),
+  buildPopularity: (force = false) => invoke<Popularity>("build_popularity", { force }),
+  openGuide: (url: string, external = false) => invoke<void>("open_guide", { url, external }),
   hasPoesessid: () => invoke<boolean>("has_poesessid"),
   setPoesessid: (value: string | null) => invoke<void>("set_poesessid", { value }),
   gameFocused: () => invoke<boolean>("game_focused"),
