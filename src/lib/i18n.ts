@@ -63,7 +63,8 @@ const tr = {
   "settings.hotkeys": "Kısayollar",
   "settings.hotkeyQuick": "Hızlı fiyat kontrolü",
   "settings.hotkeyDetailed": "Detaylı fiyat kontrolü",
-  "settings.hotkeyHint": "Kısayollar sadece oyun penceresi öndeyken aktiftir.",
+  "settings.hotkeyHint":
+    "Kısayollar sadece oyun penceresi öndeyken aktiftir. Harf içermeyen bir tuş seç (ör. F2): oyun klavyeyi doğrudan okuduğu için harf tuşu karaktere de ulaşır.",
   "settings.restoreClipboard": "Kontrolden sonra panoyu geri yükle",
   "settings.onlineOnly": "Sadece çevrimiçi satıcılar",
   "settings.hideOnBlur": "Odak kaybolunca fiyat panelini kapat",
@@ -219,7 +220,8 @@ const en: Record<Key, string> = {
   "settings.hotkeys": "Hotkeys",
   "settings.hotkeyQuick": "Quick price check",
   "settings.hotkeyDetailed": "Detailed price check",
-  "settings.hotkeyHint": "Hotkeys are only active while the game window is focused.",
+  "settings.hotkeyHint":
+    "Hotkeys are only active while the game window is focused. Pick a key without a letter (e.g. F2): the game reads the keyboard directly, so a letter key also reaches your character.",
   "settings.restoreClipboard": "Restore clipboard after a check",
   "settings.onlineOnly": "Online sellers only",
   "settings.hideOnBlur": "Close the price panel when it loses focus",

@@ -37,8 +37,8 @@ impl Default for Settings {
         Self {
             language: "tr".into(),
             league: String::new(),
-            hotkey_price_quick: "Ctrl+D".into(),
-            hotkey_price_detailed: "Alt+D".into(),
+            hotkey_price_quick: "F2".into(),
+            hotkey_price_detailed: "Shift+F2".into(),
             client_log_path: String::new(),
             restore_clipboard: true,
             online_only: true,
@@ -48,6 +48,19 @@ impl Default for Settings {
             account_name: String::new(),
         }
     }
+}
+
+/// Eski sürümlerin varsayılanları Ctrl+D / Alt+D idi. Oyun klavyeyi doğrudan
+/// okuduğu için D harfi karaktere de gidiyor (WASD ile yürüme, stash'in
+/// kapanması). Kullanıcı bunları değiştirmediyse yeni varsayılanlara geç.
+fn migrate(mut s: Settings) -> Settings {
+    if s.hotkey_price_quick == "Ctrl+D" {
+        s.hotkey_price_quick = "F2".into();
+    }
+    if s.hotkey_price_detailed == "Alt+D" {
+        s.hotkey_price_detailed = "Shift+F2".into();
+    }
+    s
 }
 
 pub struct SettingsState {
@@ -66,6 +79,7 @@ impl SettingsState {
         let inner = std::fs::read_to_string(&path)
             .ok()
             .and_then(|s| serde_json::from_str::<Settings>(&s).ok())
+            .map(migrate)
             .unwrap_or_default();
         Self {
             path,
@@ -82,5 +96,23 @@ impl SettingsState {
         std::fs::write(&self.path, json)?;
         *self.inner.write().expect("settings lock") = s;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migrates_old_d_hotkeys_only() {
+        let old = Settings {
+            hotkey_price_quick: "Ctrl+D".into(),
+            hotkey_price_detailed: "Alt+D".into(),
+            ..Settings::default()
+        };
+        let m = migrate(old);
+        assert_eq!((m.hotkey_price_quick.as_str(), m.hotkey_price_detailed.as_str()), ("F2", "Shift+F2"));
+        let custom = Settings { hotkey_price_quick: "F6".into(), ..Settings::default() };
+        assert_eq!(migrate(custom).hotkey_price_quick, "F6");
     }
 }

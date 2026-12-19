@@ -42,8 +42,8 @@
     <h1>{$t("price.title")}</h1>
     <p class="sub">{$t("price.subtitle")}</p>
     <div class="keys">
-      <div class="key"><kbd>{$settings?.hotkeyPriceQuick ?? "Ctrl+D"}</kbd><span>{$t("price.howQuick")}</span></div>
-      <div class="key"><kbd>{$settings?.hotkeyPriceDetailed ?? "Alt+D"}</kbd><span>{$t("price.howDetailed")}</span></div>
+      <div class="key"><kbd>{$settings?.hotkeyPriceQuick ?? "F2"}</kbd><span>{$t("price.howQuick")}</span></div>
+      <div class="key"><kbd>{$settings?.hotkeyPriceDetailed ?? "Shift+F2"}</kbd><span>{$t("price.howDetailed")}</span></div>
     </div>
   </header>
 

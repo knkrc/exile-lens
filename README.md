@@ -9,7 +9,7 @@ Rust ([Tauri 2](https://tauri.app)) arka uç + Svelte 5 arayüz.
 
 | Özellik | Durum |
 |---|---|
-| **Fiyat kontrolü:** oyunda item üzerinde `Ctrl+D` (hızlı) / `Alt+D` (detaylı, mod seçmeli) | ✅ v0.1 |
+| **Fiyat kontrolü:** oyunda item üzerinde `F2` (hızlı) / `Shift+F2` (detaylı, mod seçmeli) | ✅ v0.1 |
 | Resmi trade API, otomatik league seçimi, poe.ninja kurlarıyla tahmini değer | ✅ v0.1 |
 | GGG istek limitlerine uyan sınırlayıcı (hesap/IP cezası önlenir) | ✅ v0.1 |
 | Türkçe / İngilizce arayüz | ✅ v0.1 |
@@ -23,11 +23,11 @@ Rust ([Tauri 2](https://tauri.app)) arka uç + Svelte 5 arayüz.
 1. Oyunu **Windowed Fullscreen** (borderless) modunda çalıştır; overlay ancak böyle oyunun üstünde görünür.
 2. Exile Lens'i aç. Üst çubukta "Oyun aktif" yazısı oyunun algılandığını gösterir.
 3. Oyunda bir item'ın üzerine gel ve:
-   - `Ctrl+D` → hızlı fiyat paneli
-   - `Alt+D` → mod filtrelerini seçebileceğin detaylı arama
+   - `F2` → hızlı fiyat paneli
+   - `Shift+F2` → mod filtrelerini seçebileceğin detaylı arama
    - `Esc` → paneli kapat
 
-Kısayollar **sadece oyun penceresi öndeyken** kayıtlıdır; başka uygulamalardaki `Ctrl+D`'yi engellemez.
+Kısayollar **sadece oyun penceresi öndeyken** kayıtlıdır; başka uygulamalardaki `F2`'yi engellemez. Kısayol harf içermemeli: oyun klavyeyi doğrudan okuduğu için harf tuşu (ör. `D`) karaktere de ulaşır.
 
 ### Gizlilik
 

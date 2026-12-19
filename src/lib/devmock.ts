@@ -17,8 +17,8 @@ export function installDevMock() {
         return {
           language: "tr",
           league: "",
-          hotkeyPriceQuick: "Ctrl+D",
-          hotkeyPriceDetailed: "Alt+D",
+          hotkeyPriceQuick: "F2",
+          hotkeyPriceDetailed: "Shift+F2",
           clientLogPath: "",
           restoreClipboard: true,
           onlineOnly: true,

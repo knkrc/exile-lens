@@ -1,5 +1,5 @@
 //! Global kısayollar. Kısayollar sadece oyun ön plandayken kayıtlıdır;
-//! böylece Ctrl+D gibi tuşlar başka uygulamalardan çalınmaz.
+//! böylece F2 gibi tuşlar başka uygulamalardan çalınmaz.
 
 use crate::game::{self, Foreground};
 use crate::overlay;
