@@ -1,4 +1,4 @@
-﻿<script lang="ts">
+<script lang="ts">
   import { fly } from "svelte/transition";
   import { tick } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
@@ -14,7 +14,7 @@
   const currentZone = $derived(currentId ? zones[zoneIndex.get(currentId) ?? -1] : undefined);
   const gap = $derived(levelGap(st?.charLevel ?? null, st?.areaLevel ?? null));
 
-  /** KullanÄ±cÄ± elle bir act seÃ§mediyse mevcut act'i takip et */
+  /** Kullanıcı elle bir act seçmediyse mevcut act'i takip et */
   let manualAct = $state<number | null>(null);
   let lastAreaId: string | null = null;
   $effect(() => {
@@ -63,13 +63,13 @@
       <div class="status card ornate" in:fly={{ x: 12, duration: 320 }}>
         {#if st.charClass}
           <div class="char">
-            <span class="cls">{st.charClass}</span>
+            <span class="cls" lang="en">{st.charClass}</span>
             <span class="lvl">{$t("campaign.charLevel")} {st.charLevel}</span>
           </div>
         {/if}
         <div class="where">
           <span class="label">{$t("campaign.current")}</span>
-          <span class="zname">{st.areaName ?? currentZone?.name ?? "â€”"}</span>
+          <span class="zname" lang="en">{st.areaName ?? currentZone?.name ?? "—"}</span>
         </div>
         {#if gap !== null}
           <span class={["gap", gap < -2 ? "bad" : gap > 4 ? "over" : "ok"]}>

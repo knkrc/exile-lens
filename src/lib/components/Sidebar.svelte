@@ -1,4 +1,4 @@
-﻿<script lang="ts">
+<script lang="ts">
   import Icon from "./Icon.svelte";
   import { t, type Key } from "$lib/i18n";
 
@@ -8,7 +8,7 @@
   const items: { id: Tab; icon: any; label: Key; soon?: boolean }[] = [
     { id: "price", icon: "coins", label: "nav.price" },
     { id: "stash", icon: "chest", label: "nav.stash", soon: true },
-    { id: "builds", icon: "swords", label: "nav.builds", soon: true },
+    { id: "builds", icon: "swords", label: "nav.builds" },
     { id: "campaign", icon: "map", label: "nav.campaign" },
   ];
 
