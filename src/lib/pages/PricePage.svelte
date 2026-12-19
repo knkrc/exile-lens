@@ -3,6 +3,7 @@
   import { flip } from "svelte/animate";
   import Icon from "$lib/components/Icon.svelte";
   import PriceResult from "$lib/components/PriceResult.svelte";
+  import MarketView from "$lib/components/MarketView.svelte";
   import { t, type Key } from "$lib/i18n";
   import { settings } from "$lib/stores";
   import { api, errorCode, type ParsedItem, type PriceCheckResult, type StatFilter } from "$lib/api";
@@ -13,6 +14,7 @@
   let loading = $state(false);
   let error = $state<string | null>(null);
   let recent = $state<{ key: string; text: string; item: ParsedItem }[]>([]);
+  let view = $state<"check" | "market">("check");
 
   function msg(e: unknown) {
     const code = errorCode(e);
@@ -39,7 +41,18 @@
 
 <section class="page">
   <header in:fly={{ y: -8, duration: 300 }}>
-    <h1>{$t("price.title")}</h1>
+    <div class="titlebar">
+      <h1>{$t("price.title")}</h1>
+      <div class="seg" role="tablist">
+        <span class={["pill", view]} aria-hidden="true"></span>
+        <button role="tab" aria-selected={view === "check"} class={{ on: view === "check" }} onclick={() => (view = "check")}>
+          <Icon name="search" size={14} />{$t("price.tab.check")}
+        </button>
+        <button role="tab" aria-selected={view === "market"} class={{ on: view === "market" }} onclick={() => (view = "market")}>
+          <Icon name="coins" size={14} />{$t("price.tab.market")}
+        </button>
+      </div>
+    </div>
     <p class="sub">{$t("price.subtitle")}</p>
     <div class="keys">
       <div class="key"><kbd>{$settings?.hotkeyPriceQuick ?? "F2"}</kbd><span>{$t("price.howQuick")}</span></div>
@@ -47,7 +60,12 @@
     </div>
   </header>
 
-  <div class="grid">
+  {#if view === "market"}
+    <div class="view" in:fly={{ y: 10, duration: 280 }}>
+      <MarketView />
+    </div>
+  {:else}
+  <div class="grid" in:fly={{ y: 10, duration: 280 }}>
     <div class="left">
       <div class="card ornate paste">
         <div class="label">{$t("price.paste")}</div>
@@ -84,6 +102,7 @@
       {/if}
     </div>
   </div>
+  {/if}
 </section>
 
 <style>
@@ -97,6 +116,59 @@
   h1 {
     font-size: 26px;
     color: var(--gold-bright);
+  }
+  .titlebar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+  }
+  .seg {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 3px;
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    background: var(--bg-1);
+  }
+  .seg button {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 6px 14px;
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    font-size: 13px;
+    white-space: nowrap;
+    transition: color 220ms ease;
+  }
+  .seg button.on {
+    color: var(--gold-bright);
+  }
+  .pill {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    width: calc(50% - 3px);
+    border-radius: 99px;
+    background: rgba(201, 166, 94, 0.14);
+    border: 1px solid rgba(201, 166, 94, 0.45);
+    transition: transform 320ms var(--ease-spring);
+  }
+  .pill.market {
+    transform: translateX(100%);
+  }
+  .view {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
   }
   .sub {
     margin: 4px 0 12px;

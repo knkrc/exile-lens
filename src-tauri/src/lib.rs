@@ -3,6 +3,7 @@ mod campaign;
 mod game;
 mod hotkeys;
 mod item;
+mod market;
 mod ninja;
 mod overlay;
 mod secrets;
@@ -71,6 +72,17 @@ async fn account_listings(
     trade
         .account_listings(&s.account_name, &league, force.unwrap_or(false), &cache)
         .await
+}
+
+#[tauri::command]
+async fn market(
+    force: Option<bool>,
+    trade: State<'_, Arc<TradeClient>>,
+    settings: State<'_, SettingsState>,
+    market: State<'_, market::MarketState>,
+) -> CmdResult<market::Market> {
+    let league = trade.resolve_league(&settings.get().league).await;
+    market.get(&trade.http, &league, force.unwrap_or(false)).await
 }
 
 #[tauri::command]
@@ -171,6 +183,7 @@ pub fn run() {
             });
 
             app.manage(builds::Builds::default());
+            app.manage(market::MarketState::default());
             app.manage(trade::account::ListingsCache::default());
             app.manage(campaign::CampaignTracker::new());
             overlay::setup_route_widget(&handle);
@@ -196,6 +209,7 @@ pub fn run() {
             campaign_state,
             build_popularity,
             account_listings,
+            market,
             open_guide,
             game_focused,
             has_poesessid,

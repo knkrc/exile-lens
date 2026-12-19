@@ -93,6 +93,26 @@ export interface Settings {
   accountName: string;
 }
 
+export interface MarketItem {
+  id: string;
+  name: string;
+  image: string;
+  category: string;
+  valueDiv: number;
+  valueEx: number;
+  change: number | null;
+  sparkline: number[];
+  volumeDiv: number;
+}
+
+export interface Market {
+  league: string;
+  categories: { key: string; label: string; count: number }[];
+  items: MarketItem[];
+  divineEx: number;
+  fetchedAt: number;
+}
+
 export interface ModLine {
   kind: "enchant" | "implicit" | "rune" | "fractured" | "explicit" | "desecrated";
   text: string;
@@ -174,6 +194,7 @@ export const api = {
   hideOverlay: () => invoke<void>("hide_overlay"),
   campaignState: () => invoke<import("./campaign/route").CampaignState>("campaign_state"),
   buildPopularity: (force = false) => invoke<Popularity>("build_popularity", { force }),
+  market: (force = false) => invoke<Market>("market", { force }),
   accountListings: (force = false) => invoke<AccountListings>("account_listings", { force }),
   openGuide: (url: string, external = false) => invoke<void>("open_guide", { url, external }),
   hasPoesessid: () => invoke<boolean>("has_poesessid"),
