@@ -19,8 +19,9 @@ const tr = {
   "common.retry": "Tekrar dene",
   "common.close": "Kapat",
 
-  "price.tab.check": "Fiyat kontrolü",
-  "price.tab.market": "Currency Exchange",
+  "nav.market": "Exchange",
+  "market.title": "Currency Exchange",
+  "market.desc": "Exchange'deki item'ların güncel fiyatları. Satıra tıklayınca trade sayfası açılır.",
   "market.search": "Item ara…",
   "market.sort": "Sıralama",
   "market.sort.value": "Değere göre",
@@ -194,8 +195,9 @@ const en: Record<Key, string> = {
   "common.retry": "Retry",
   "common.close": "Close",
 
-  "price.tab.check": "Price check",
-  "price.tab.market": "Currency Exchange",
+  "nav.market": "Exchange",
+  "market.title": "Currency Exchange",
+  "market.desc": "Current prices of everything on the exchange. Click a row to open its trade page.",
   "market.search": "Search items…",
   "market.sort": "Sort",
   "market.sort.value": "By value",

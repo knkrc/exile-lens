@@ -7,6 +7,7 @@
 
   const items: { id: Tab; icon: any; label: Key; soon?: boolean }[] = [
     { id: "price", icon: "coins", label: "nav.price" },
+    { id: "market", icon: "exchange", label: "nav.market" },
     { id: "stash", icon: "chest", label: "nav.stash" },
     { id: "builds", icon: "swords", label: "nav.builds" },
     { id: "campaign", icon: "map", label: "nav.campaign" },

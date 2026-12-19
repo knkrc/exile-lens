@@ -304,8 +304,6 @@
                   <button
                     class={["row", { sel: l.id === selectedId }]}
                     onclick={() => (selectedId = l.id)}
-                    onmouseenter={() => (hoverId = l.id)}
-                    onmouseleave={() => (hoverId = null)}
                   >
                     <span class={["rname", `rarity-${l.rarity}`]} lang="en">{l.name || l.typeLine}</span>
                     <span class="rprice">{priceText(l)}</span>
@@ -618,9 +616,12 @@
     gap: 12px;
     min-height: 0;
   }
+  /* Sabit yükseklik: içerik değişince alttaki liste yer değiştirmez. */
   .detail {
     padding: 14px 16px;
-    min-height: 120px;
+    flex: 0 0 52%;
+    min-height: 0;
+    overflow-y: auto;
   }
   .pick {
     margin: 0;

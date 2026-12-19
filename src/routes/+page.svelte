@@ -9,6 +9,7 @@
   import CampaignPage from "$lib/pages/CampaignPage.svelte";
   import BuildsPage from "$lib/pages/BuildsPage.svelte";
   import StashPage from "$lib/pages/StashPage.svelte";
+  import MarketPage from "$lib/pages/MarketPage.svelte";
   import { loadSettings } from "$lib/stores";
   import { api } from "$lib/api";
   import type { Tab } from "$lib/types";
@@ -36,6 +37,8 @@
         <div class="view" in:fly={{ y: 14, duration: 340, delay: 90 }} out:fade={{ duration: 90 }}>
           {#if tab === "price"}
             <PricePage />
+          {:else if tab === "market"}
+            <MarketPage />
           {:else if tab === "stash"}
             <StashPage />
           {:else if tab === "builds"}

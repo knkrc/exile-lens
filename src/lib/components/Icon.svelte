@@ -2,6 +2,7 @@
   // Basit, tek renkli çizgi ikonlar (Lucide tarzı, elle çizilmiş).
   type Name =
     | "coins"
+    | "exchange"
     | "chest"
     | "swords"
     | "map"
@@ -43,6 +44,9 @@
     <ellipse cx="9" cy="7" rx="6" ry="3" />
     <path d="M3 7v5c0 1.7 2.7 3 6 3s6-1.3 6-3V7" />
     <path d="M9 15v2c0 1.7 2.7 3 6 3s6-1.3 6-3v-5c0-1.6-2.4-2.9-5.5-3" />
+  {:else if name === "exchange"}
+    <path d="M4 8h13l-3.5-3.5" />
+    <path d="M20 16H7l3.5 3.5" />
   {:else if name === "chest"}
     <rect x="3" y="8" width="18" height="12" rx="2" />
     <path d="M3 12h18M5 8V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2" />
