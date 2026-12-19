@@ -84,6 +84,10 @@
           <span>{$t("settings.hotkeyDetailed")}</span>
           <input bind:value={draft.hotkeyPriceDetailed} />
         </label>
+        <label class="field">
+          <span>{$t("settings.hotkeyRoute")}</span>
+          <input bind:value={draft.hotkeyRouteToggle} />
+        </label>
         <p class="hint">{$t("settings.hotkeyHint")}</p>
 
         <h2 class="mt">{$t("settings.game")}</h2>
@@ -92,6 +96,9 @@
           <input bind:value={draft.clientLogPath} placeholder="…\steamapps\common\Path of Exile 2\logs\Client.txt" />
         </label>
         <p class="hint">{$t("settings.clientLogHint")}</p>
+        <label class="check">
+          <input type="checkbox" bind:checked={draft.routeWidget} />{$t("settings.routeWidget")}
+        </label>
       </div>
 
       <div class="card group" in:fly={{ y: 10, duration: 320, delay: 120 }}>

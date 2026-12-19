@@ -16,6 +16,7 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 pub enum Action {
     PriceQuick,
     PriceDetailed,
+    ToggleRoute,
 }
 
 #[derive(Default)]
@@ -25,6 +26,10 @@ pub struct HotkeyState {
     /// Ayarlar değişince watcher'ın yeniden kayıt yapması için
     dirty: AtomicBool,
     busy: AtomicBool,
+    /// Kullanıcı rota widget'ını kısayolla gizlediyse true
+    route_hidden: AtomicBool,
+    /// Widget şu an görünür mü
+    route_shown: AtomicBool,
 }
 
 impl HotkeyState {
@@ -46,6 +51,7 @@ fn desired(app: &AppHandle) -> Vec<(Shortcut, Action)> {
     for (raw, action) in [
         (s.hotkey_price_quick, Action::PriceQuick),
         (s.hotkey_price_detailed, Action::PriceDetailed),
+        (s.hotkey_route_toggle, Action::ToggleRoute),
     ] {
         match raw.parse::<Shortcut>() {
             Ok(sc) => out.push((sc, action)),
@@ -81,7 +87,8 @@ pub fn spawn_focus_watcher(app: AppHandle) {
     std::thread::spawn(move || {
         let mut last_active: Option<bool> = None;
         loop {
-            let active = game::foreground() == Foreground::Game;
+            let fg = game::foreground();
+            let active = fg == Foreground::Game;
             let st = app.state::<Arc<HotkeyState>>();
             let dirty = st.dirty.swap(false, Ordering::SeqCst);
             if last_active != Some(active) || dirty {
@@ -89,9 +96,26 @@ pub fn spawn_focus_watcher(app: AppHandle) {
                 last_active = Some(active);
                 let _ = app.emit("game-focus", active);
             }
+            update_route_widget(&app, &st, fg != Foreground::Other);
             std::thread::sleep(Duration::from_millis(200));
         }
     });
+}
+
+/// Rota widget'ı sadece oyun (veya fiyat paneli) öndeyken görünür.
+fn update_route_widget(app: &AppHandle, st: &HotkeyState, game_visible: bool) {
+    let enabled = app.state::<SettingsState>().get().route_widget;
+    let want = game_visible && enabled && !st.route_hidden.load(Ordering::SeqCst);
+    if st.route_shown.swap(want, Ordering::SeqCst) != want {
+        let app2 = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            if want {
+                overlay::show_route(&app2)
+            } else {
+                overlay::hide_route(&app2)
+            }
+        });
+    }
 }
 
 pub fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, state: ShortcutState) {
@@ -107,6 +131,10 @@ pub fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, state: ShortcutState) {
         .find(|(sc, _)| sc == shortcut)
         .map(|(_, a)| *a);
     let Some(action) = action else { return };
+    if action == Action::ToggleRoute {
+        st.route_hidden.fetch_xor(true, Ordering::SeqCst);
+        return;
+    }
     if st.busy.swap(true, Ordering::SeqCst) {
         return;
     }

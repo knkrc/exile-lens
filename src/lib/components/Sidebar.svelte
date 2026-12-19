@@ -9,7 +9,7 @@
     { id: "price", icon: "coins", label: "nav.price" },
     { id: "stash", icon: "chest", label: "nav.stash", soon: true },
     { id: "builds", icon: "swords", label: "nav.builds", soon: true },
-    { id: "campaign", icon: "map", label: "nav.campaign", soon: true },
+    { id: "campaign", icon: "map", label: "nav.campaign" },
   ];
 
   const ITEM_H = 48;

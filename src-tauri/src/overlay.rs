@@ -47,3 +47,75 @@ pub fn hide(app: &AppHandle) {
         let _ = win.hide();
     }
 }
+
+pub const ROUTE_LABEL: &str = "route";
+
+/// Rota widget'ını tıklamaları geçiren ve odak almayan bir pencere yapar.
+pub fn setup_route_widget(app: &AppHandle) {
+    let Some(win) = app.get_webview_window(ROUTE_LABEL) else {
+        return;
+    };
+    let _ = win.set_ignore_cursor_events(true);
+    #[cfg(windows)]
+    if let Ok(h) = win.hwnd() {
+        // Tauri farklı bir `windows` sürümü kullanıyor; ham işaretçiyle çevir.
+        let hwnd = windows::Win32::Foundation::HWND(h.0 as _);
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GWL_EXSTYLE, GetWindowLongPtrW, SetWindowLongPtrW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+        };
+        unsafe {
+            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            SetWindowLongPtrW(
+                hwnd,
+                GWL_EXSTYLE,
+                ex | (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize,
+            );
+        }
+    }
+}
+
+/// Widget'ı odak çalmadan gösterir (oyun ön planda kalır).
+pub fn show_route(app: &AppHandle) {
+    let Some(win) = app.get_webview_window(ROUTE_LABEL) else {
+        return;
+    };
+    if let Ok(Some(m)) = app.primary_monitor() {
+        let p = m.position();
+        let s = m.size();
+        let scale = m.scale_factor();
+        let x = p.x + (16.0 * scale) as i32;
+        let y = p.y + (s.height as f64 * 0.2) as i32;
+        let _ = win.set_position(PhysicalPosition::new(x, y));
+    }
+    #[cfg(windows)]
+    if let Ok(h) = win.hwnd() {
+        let hwnd = windows::Win32::Foundation::HWND(h.0 as _);
+        use windows::Win32::UI::WindowsAndMessaging::{
+            HWND_TOPMOST, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos,
+            ShowWindow,
+        };
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            let _ = SetWindowPos(
+                hwnd,
+                Some(HWND_TOPMOST),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
+        }
+        return;
+    }
+    #[allow(unreachable_code)]
+    {
+        let _ = win.show();
+    }
+}
+
+pub fn hide_route(app: &AppHandle) {
+    if let Some(win) = app.get_webview_window(ROUTE_LABEL) {
+        let _ = win.hide();
+    }
+}

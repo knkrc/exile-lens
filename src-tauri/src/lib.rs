@@ -1,3 +1,4 @@
+mod campaign;
 mod game;
 mod hotkeys;
 mod item;
@@ -55,6 +56,11 @@ async fn price_check(
     trade
         .price_check(parsed, &league, filters, online_only.unwrap_or(s.online_only))
         .await
+}
+
+#[tauri::command]
+fn campaign_state(tracker: State<campaign::CampaignTracker>) -> campaign::CampaignState {
+    tracker.get()
 }
 
 #[tauri::command]
@@ -134,6 +140,9 @@ pub fn run() {
                 }
             });
 
+            app.manage(campaign::CampaignTracker::new());
+            overlay::setup_route_widget(&handle);
+            campaign::spawn_watcher(handle.clone());
             hotkeys::spawn_focus_watcher(handle);
             Ok(())
         })
@@ -152,6 +161,7 @@ pub fn run() {
             parse_item,
             price_check,
             hide_overlay,
+            campaign_state,
             game_focused,
             has_poesessid,
             set_poesessid,

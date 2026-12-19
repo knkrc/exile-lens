@@ -88,6 +88,8 @@ export interface Settings {
   restoreClipboard: boolean;
   onlineOnly: boolean;
   overlayHideOnBlur: boolean;
+  routeWidget: boolean;
+  hotkeyRouteToggle: string;
 }
 
 export interface League {
@@ -112,6 +114,7 @@ export const api = {
       onlineOnly: opts.onlineOnly ?? null,
     }),
   hideOverlay: () => invoke<void>("hide_overlay"),
+  campaignState: () => invoke<import("./campaign/route").CampaignState>("campaign_state"),
   hasPoesessid: () => invoke<boolean>("has_poesessid"),
   setPoesessid: (value: string | null) => invoke<void>("set_poesessid", { value }),
   gameFocused: () => invoke<boolean>("game_focused"),

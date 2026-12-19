@@ -10,8 +10,12 @@ const GAME_CLASS: &str = "POEWindowClass";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Foreground {
     Game,
+    /// Exile Lens'in fiyat paneli (oyunun üstünde açık)
+    Overlay,
     Other,
 }
+
+const OVERLAY_TITLE: &str = "Exile Lens Overlay";
 
 #[cfg(windows)]
 mod win {
@@ -104,6 +108,9 @@ pub fn foreground() -> Foreground {
         let (title, class) = win::foreground_title_class();
         if title == GAME_TITLE || class == GAME_CLASS {
             return Foreground::Game;
+        }
+        if title == OVERLAY_TITLE {
+            return Foreground::Overlay;
         }
     }
     Foreground::Other

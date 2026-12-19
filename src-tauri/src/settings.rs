@@ -24,6 +24,10 @@ pub struct Settings {
     pub online_only: bool,
     /// Overlay paneli fiyat kontrolünden sonra odak kaybında kapansın
     pub overlay_hide_on_blur: bool,
+    /// Oyun üstünde kampanya rota widget'ı
+    pub route_widget: bool,
+    /// Rota widget'ını aç/kapat kısayolu
+    pub hotkey_route_toggle: String,
 }
 
 impl Default for Settings {
@@ -37,6 +41,8 @@ impl Default for Settings {
             restore_clipboard: true,
             online_only: true,
             overlay_hide_on_blur: true,
+            route_widget: true,
+            hotkey_route_toggle: "Ctrl+Shift+R".into(),
         }
     }
 }

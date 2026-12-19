@@ -38,6 +38,21 @@
         "skipTaskbar": true,
         "resizable": true,
         "focus": false
+      },
+      {
+        "label": "route",
+        "title": "Exile Lens Route",
+        "url": "/route",
+        "width": 340,
+        "height": 260,
+        "visible": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "focus": false
       }
     ],
     "security": {
