@@ -14,7 +14,7 @@ Rust ([Tauri 2](https://tauri.app)) arka uç + Svelte 5 arayüz.
 | GGG istek limitlerine uyan sınırlayıcı (hesap/IP cezası önlenir) | ✅ v0.1 |
 | Türkçe / İngilizce arayüz | ✅ v0.1 |
 | Stash tab görüntüleyici ve toplam değer (POESESSID) | 🔜 |
-| Kampanya rotası: Client.txt'den bölge takibi, adım adım rehber ve ipuçları | 🔜 |
+| Kampanya rotası: Client.txt'den bölge takibi, 6 act + endgame rehberi, oyun üstü widget (Ctrl+Shift+R) | ✅ |
 | Popüler buildler: poe.ninja popülerlik verisi + Mobalytics / Maxroll rehber bağlantıları | 🔜 |
 
 ## Kullanım
@@ -57,7 +57,8 @@ cargo test live_ -- --ignored --nocapture    # canlı trade API testi (ağ gerek
 ```
 src/                      Svelte arayüzü
   lib/components/         TitleBar, Sidebar, PriceResult, Icon
-  lib/pages/              Fiyat, Ayarlar, (yakında) Stash / Builds / Kampanya
+  lib/pages/              Fiyat, Kampanya, Ayarlar, (yakında) Stash / Builds
+  lib/campaign/           Rota verisi (route.json) ve canlı durum
   routes/+page.svelte     Ana pencere
   routes/overlay/         Oyun üstü fiyat paneli
 src-tauri/src/

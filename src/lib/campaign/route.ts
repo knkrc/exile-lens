@@ -41,6 +41,15 @@ export function loc<T>(v: Localized<T>, l: Locale): T {
   return empty ? v.en : own;
 }
 
+const PERMANENT =
+  /Resistance|maximum (Life|Mana)|Spirit|Passive|Weapon Set|Threshold|Regeneration|Ascension|\+5 (Dex|Int|Str)|charm bonus|defence bonus|flask recovery/i;
+
+/** Bölgenin kalıcı karakter ödülleri (gem, gold, item hariç) */
+export function permanentRewards(z: Zone, l: Locale): string[] {
+  const own = z.rewards[l].length === z.rewards.en.length ? z.rewards[l] : z.rewards.en;
+  return own.filter((_, i) => PERMANENT.test(z.rewards.en[i]));
+}
+
 /** Rotadaki ilerleme: en ileri bölgenin sırası (-1: yok) */
 export function progressIndex(st: CampaignState | null): number {
   if (!st?.furthestId) return -1;

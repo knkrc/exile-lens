@@ -6,7 +6,7 @@
   import { t, locale } from "$lib/i18n";
   import { settings } from "$lib/stores";
   import { campaign } from "$lib/campaign/store";
-  import { zones, acts, zoneIndex, loc, progressIndex, levelGap, type Zone } from "$lib/campaign/route";
+  import { zones, acts, zoneIndex, progressIndex, levelGap, permanentRewards, type Zone } from "$lib/campaign/route";
 
   const st = $derived($campaign);
   const progress = $derived(progressIndex(st));
@@ -29,7 +29,7 @@
   );
   const act = $derived(manualAct ?? followAct);
   const actZones = $derived(zones.filter((z) => z.act === act));
-  const actRewards = $derived(actZones.flatMap((z) => loc(z.rewards, $locale)));
+  const actRewards = $derived(actZones.flatMap((z) => permanentRewards(z, $locale)));
   const actPos = $derived(acts.indexOf(act));
 
   let expanded = $state<string | null>(null);
