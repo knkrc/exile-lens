@@ -5,7 +5,7 @@ export type Locale = "tr" | "en";
 const tr = {
   "app.name": "Exile Lens",
   "nav.price": "Fiyat Kontrolü",
-  "nav.stash": "Stash",
+  "nav.stash": "Merchant",
   "nav.builds": "Build'ler",
   "nav.campaign": "Campaign",
   "nav.settings": "Ayarlar",
@@ -99,8 +99,8 @@ const tr = {
   "settings.routeWidget": "Oyun içinde Campaign rota widget'ını göster",
   "settings.hotkeyRoute": "Rota widget'ını aç/kapat",
 
-  "stash.title": "Satıştaki item'larım",
-  "stash.desc": "Trade sitesinde fiyat koyduğun item'lar, stash tab'lerindeki yerleriyle.",
+  "stash.title": "Merchant",
+  "stash.desc": "Trade sitesinde satışa koyduğun item'lar: Merchant tab'indekiler ve fiyat notlu public tab'lerindekiler, yerleriyle.",
   "stash.sub": "{league} · {n} ilan · {ago}",
   "stash.refresh": "Yenile",
   "stash.openTrade": "Trade'de aç",
@@ -185,7 +185,7 @@ export type Key = keyof typeof tr;
 const en: Record<Key, string> = {
   "app.name": "Exile Lens",
   "nav.price": "Price Check",
-  "nav.stash": "Stash",
+  "nav.stash": "Merchant",
   "nav.builds": "Builds",
   "nav.campaign": "Campaign",
   "nav.settings": "Settings",
@@ -279,8 +279,8 @@ const en: Record<Key, string> = {
   "settings.routeWidget": "Show the campaign route widget in game",
   "settings.hotkeyRoute": "Toggle route widget",
 
-  "stash.title": "My listings",
-  "stash.desc": "Items you've priced on the trade site, shown where they sit in your tabs.",
+  "stash.title": "Merchant",
+  "stash.desc": "Everything you have up for sale on the trade site: your Merchant tab and priced public tabs, shown where each item sits.",
   "stash.sub": "{league} · {n} listings · {ago}",
   "stash.refresh": "Refresh",
   "stash.openTrade": "Open on trade",

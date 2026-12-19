@@ -59,7 +59,7 @@ cargo test live_ -- --ignored --nocapture    # canlı trade API testi (ağ gerek
 ```
 src/                      Svelte arayüzü
   lib/components/         TitleBar, Sidebar, PriceResult, Icon
-  lib/pages/              Fiyat, Satıştakiler (Stash), Buildler, Kampanya, Ayarlar
+  lib/pages/              Fiyat, Exchange, Merchant (satıştaki item'lar), Build'ler, Campaign, Ayarlar
   lib/campaign/           Rota verisi (route.json) ve canlı durum
   routes/+page.svelte     Ana pencere
   routes/overlay/         Oyun üstü fiyat paneli
