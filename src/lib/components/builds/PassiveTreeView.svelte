@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { PassiveTree, TreeNode } from "$lib/api";
+  import { listen } from "@tauri-apps/api/event";
+  import { api, artUrl, type PassiveTree, type TreeArt, type TreeNode } from "$lib/api";
   import { t } from "$lib/i18n";
   import Icon from "$lib/components/Icon.svelte";
 
@@ -12,66 +13,128 @@
     nodes: number[];
     /** Önceki adımın node'ları (fark için); yoksa null */
     prev: number[] | null;
+    /** Attribute node seçimleri (id -> s | d | i) */
+    attrs?: Record<string, string>;
   }
-  let { tree, className, ascendancy, nodes, prev }: Props = $props();
+  let { tree, className, ascendancy, nodes, prev, attrs = {} }: Props = $props();
 
-  // Renkler: altın = alınmış, yeşil = önceki adıma göre yeni
+  // Dokular yokken (ilk indirme, hata) ve çok uzaktayken kullanılan sade renkler
   const C = {
-    edge: "#2b2520",
+    edge: "#3a3128",
+    path: "#8a7448",
+    alloc: "#e0a64a",
+    added: "#cfe3ff",
     node: "#1d1915",
     ring: "#4a3f33",
     ringBig: "#7a6236",
-    alloc: "#c4952c",
-    allocRing: "#f0d28c",
-    added: "#3ba86a",
-    addedRing: "#9be3b6",
+    allocRing: "#f6d58e",
+    addedRing: "#eef6ff",
     hover: "#ffffff",
   };
-  const RADIUS = [26, 44, 62, 40, 24, 80, 34];
+  const K = { SMALL: 0, NOTABLE: 1, KEYSTONE: 2, JEWEL: 3, ATTR: 4, START: 5, ASC_START: 6, DECO: 7, QUEST: 8 };
+  /** Basit çizimde yarıçap */
+  const RADIUS = [26, 44, 62, 40, 24, 80, 34, 0, 44];
+  /** Oyundaki çerçeveler: [alınmış, alınmamış, alınabilir] */
+  const FRAMES: Record<number, [string, string, string]> = {
+    0: ["PSSkillFrameActive", "PSSkillFrame", "PSSkillFrameHighlighted"],
+    4: ["PSSkillFrameActive", "PSSkillFrame", "PSSkillFrameHighlighted"],
+    1: ["NotableFrameAllocated", "NotableFrameUnallocated", "NotableFrameCanAllocate"],
+    2: ["KeystoneFrameAllocated", "KeystoneFrameUnallocated", "KeystoneFrameCanAllocate"],
+    3: ["JewelFrameAllocated", "JewelFrameUnallocated", "JewelFrameCanAllocate"],
+    6: ["AscendancyMiddle", "AscendancyMiddle", "AscendancyMiddle"],
+  };
+  const ATTR_ICON: Record<string, string> = {
+    s: "Art/2DArt/SkillIcons/passives/plusstrength.dds",
+    d: "Art/2DArt/SkillIcons/passives/plusdexterity.dds",
+    i: "Art/2DArt/SkillIcons/passives/plusintelligence.dds",
+  };
+  const ATTR_NAME: Record<string, [string, string]> = {
+    s: ["Strength", "+5 to Strength"],
+    d: ["Dexterity", "+5 to Dexterity"],
+    i: ["Intelligence", "+5 to Intelligence"],
+  };
+  /** Bu yakınlığın altında dokular yerine sade çizim (hız için) */
+  const LOD = 0.045;
+
+  /** Oyundaki boyutlar (Path of Building ile aynı; yarıçap) */
+  function size(n: TreeNode): { icon: number; frame: number } {
+    switch (n.k) {
+      case K.NOTABLE:
+        return n.asc ? { icon: 54, frame: 100 } : { icon: 54, frame: 80 };
+      case K.KEYSTONE:
+        return { icon: 82, frame: 120 };
+      case K.JEWEL:
+        return { icon: 0, frame: 76 };
+      case K.ASC_START:
+        return { icon: 0, frame: 50 };
+      case K.QUEST:
+        return { icon: 72, frame: 80 };
+      case K.START:
+        return { icon: 0, frame: 0 };
+      default:
+        return n.asc ? { icon: 37, frame: 80 } : { icon: 37, frame: 54 };
+    }
+  }
 
   interface V {
     n: TreeNode;
     x: number;
     y: number;
     r: number;
+    icon: number;
+    frame: number;
   }
   interface E {
     a: V;
     b: V;
-    /** yay ise merkez ve açılar */
-    arc: { cx: number; cy: number; r: number; a0: number; a1: number; ccw: boolean } | null;
+    /** yörünge sırası (0 = düz çizgi) */
+    orbit: number;
+    /** yay: merkez, yarıçap, saat yönünde başlangıç açısı ve genişlik */
+    arc: { cx: number; cy: number; r: number; start: number; sweep: number } | null;
   }
 
-  // --- geometri: görünen node'lar (seçili ascendancy ağacın ortasına taşınır) ---
+  // --- geometri: seçili ascendancy ağacın ortasına (oyundaki gibi) taşınır ---
   const geo = $derived.by(() => {
-    const ascNodes = tree.nodes.filter((n) => n.asc && n.asc === ascendancy);
-    let move = (x: number, y: number): [number, number] => [x, y];
-    if (ascNodes.length) {
-      const xs = ascNodes.map((n) => n.x);
-      const ys = ascNodes.map((n) => n.y);
-      const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-      const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-      const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 1);
-      const k = Math.min(1, 1500 / span);
-      move = (x, y) => [(x - cx) * k, (y - cy) * k];
+    const bg = ascendancy ? tree.ascBg?.[ascendancy] : undefined;
+    let ox = 0,
+      oy = 0;
+    if (bg) {
+      ox = bg.x;
+      oy = bg.y;
+    } else {
+      const own = tree.nodes.filter((n) => n.asc && n.asc === ascendancy);
+      if (own.length) {
+        ox = own.reduce((s, n) => s + n.x, 0) / own.length;
+        oy = own.reduce((s, n) => s + n.y, 0) / own.length;
+      }
     }
     const vs: V[] = [];
+    const deco: V[] = [];
     const byId = new Map<number, V>();
     for (const n of tree.nodes) {
       if (n.asc && n.asc !== ascendancy) continue;
-      const [x, y] = n.asc ? move(n.x, n.y) : [n.x, n.y];
-      const v = { n, x, y, r: RADIUS[n.k] ?? 26 };
+      const [x, y] = n.asc ? [n.x - ox, n.y - oy] : [n.x, n.y];
+      const sz = size(n);
+      const v: V = { n, x, y, r: RADIUS[n.k] ?? 26, ...sz };
+      if (n.k === K.DECO) {
+        deco.push(v);
+        continue;
+      }
       vs.push(v);
       byId.set(n.id, v);
     }
+    const radii = tree.orbitRadii ?? [];
     const es: E[] = [];
+    const nb = new Map<number, number[]>();
     for (const [ia, ib, rad] of tree.edges) {
       const a = byId.get(ia);
       const b = byId.get(ib);
       if (!a || !b) continue;
+      (nb.get(ia) ?? nb.set(ia, []).get(ia)!).push(ib);
+      (nb.get(ib) ?? nb.set(ib, []).get(ib)!).push(ia);
       let arc: E["arc"] = null;
-      // Ascendancy küçültüldüğünde yaylar bozulur; orada düz çiz
-      if (rad !== 0 && !a.n.asc) {
+      let orbit = 0;
+      if (rad !== 0) {
         const r = Math.abs(rad);
         const dx = b.x - a.x;
         const dy = b.y - a.y;
@@ -86,20 +149,21 @@
           let delta = a1 - a0;
           while (delta > Math.PI) delta -= 2 * Math.PI;
           while (delta < -Math.PI) delta += 2 * Math.PI;
-          arc = { cx, cy, r, a0, a1, ccw: delta < 0 };
+          arc = delta >= 0 ? { cx, cy, r, start: a0, sweep: delta } : { cx, cy, r, start: a1, sweep: -delta };
+          orbit = Math.max(0, radii.findIndex((x) => Math.abs(x - r) < 0.5));
         }
       }
-      es.push({ a, b, arc });
+      es.push({ a, b, arc, orbit });
     }
-    return { vs, es, byId };
+    return { vs, es, deco, byId, nb };
   });
 
   // --- alınmış node'lar ---
   const alloc = $derived.by(() => {
     const s = new Set(nodes);
     for (const v of geo.vs) {
-      if (v.n.k === 5 && v.n.classes?.includes(className)) s.add(v.n.id);
-      if (v.n.k === 6 && v.n.asc === ascendancy) s.add(v.n.id);
+      if (v.n.k === K.START && v.n.classes?.includes(className)) s.add(v.n.id);
+      if (v.n.k === K.ASC_START && v.n.asc === ascendancy) s.add(v.n.id);
     }
     return s;
   });
@@ -108,6 +172,96 @@
     const p = new Set(prev);
     return new Set(nodes.filter((id) => !p.has(id)));
   });
+  /** Alınmamış ama komşusu alınmış (oyunda "alınabilir" çerçevesi) */
+  const reachable = $derived.by(() => {
+    const s = new Set<number>();
+    for (const id of alloc) for (const o of geo.nb.get(id) ?? []) if (!alloc.has(o)) s.add(o);
+    return s;
+  });
+  const shown = (v: V) => !v.n.lk || alloc.has(v.n.id);
+
+  // --- dokular ---
+  let art = $state.raw<TreeArt | null>(null);
+  let artError = $state("");
+  let progress = $state<{ done: number; total: number } | null>(null);
+  let centerFile = $state<string | null>(null);
+  const imgs = new Map<string, HTMLImageElement>();
+  const patterns = new Map<string, CanvasPattern>();
+
+  function img(path: string): HTMLImageElement | null {
+    let im = imgs.get(path);
+    if (!im) {
+      im = new Image();
+      im.decoding = "async";
+      im.onload = () => draw();
+      im.src = artUrl(path);
+      imgs.set(path, im);
+    }
+    return im.complete && im.naturalWidth ? im : null;
+  }
+
+  function sprite(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, r: number, off = false): boolean {
+    const sp = art?.sprites[name];
+    if (!art || !sp) return false;
+    const at = art.atlases[sp[0]];
+    const im = img(`${art.version}/${off && at.off ? at.off : at.file}`);
+    if (!im) return false;
+    const [, cell, sx, sy, sw, sh] = sp;
+    const col = cell % at.cols;
+    const row = Math.floor(cell / at.cols);
+    ctx.drawImage(im, col * at.cw + sx, row * at.ch + sy, sw || at.cw, sh || at.ch, x - r, y - r, r * 2, r * 2);
+    return true;
+  }
+
+  function edgeImage(e: E, state: string): HTMLImageElement | null {
+    if (!art) return null;
+    const prefix = e.a.n.asc ? "CharacterAscendancy" : e.a.n.pl || e.b.n.pl ? "CharacterPlanned" : "Character";
+    const name = `${prefix}${e.orbit ? `Orbit${e.orbit}` : "LineConnector"}${state}`;
+    const file = art.images[name];
+    return file ? img(`${art.version}/${file}`) : null;
+  }
+
+  function drawLine(ctx: CanvasRenderingContext2D, im: HTMLImageElement, e: E) {
+    const dx = e.b.x - e.a.x;
+    const dy = e.b.y - e.a.y;
+    const len = Math.hypot(dx, dy);
+    const h = im.naturalHeight;
+    let p = patterns.get(im.src);
+    if (!p) {
+      p = ctx.createPattern(im, "repeat-x") ?? undefined;
+      if (!p) return;
+      patterns.set(im.src, p);
+    }
+    ctx.save();
+    ctx.translate(e.a.x, e.a.y);
+    ctx.rotate(Math.atan2(dy, dx));
+    p.setTransform(new DOMMatrix([1, 0, 0, 1, 0, -h / 2]));
+    ctx.fillStyle = p;
+    ctx.fillRect(0, -h / 2, len, h);
+    ctx.restore();
+  }
+
+  /** Yay dokusu çeyrek çemberdir: merkeze göre döndürülüp yayın açısına kırpılır */
+  function drawArc(ctx: CanvasRenderingContext2D, im: HTMLImageElement, arc: NonNullable<E["arc"]>) {
+    const w = im.naturalWidth;
+    const h = im.naturalHeight;
+    const parts = Math.max(1, Math.ceil(arc.sweep / (Math.PI / 2) - 1e-6));
+    const seg = arc.sweep / parts;
+    for (let i = 0; i < parts; i++) {
+      const s0 = arc.start + i * seg;
+      const theta = s0 - (Math.PI / 2 - seg) / 2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(arc.cx, arc.cy);
+      ctx.arc(arc.cx, arc.cy, w + 8, s0 - 0.003, s0 + seg + 0.003);
+      ctx.closePath();
+      ctx.clip();
+      ctx.translate(arc.cx, arc.cy);
+      ctx.rotate(theta - Math.PI);
+      ctx.drawImage(im, -w, -h, w, h);
+      ctx.restore();
+    }
+  }
 
   // --- görünüm ---
   let canvas: HTMLCanvasElement;
@@ -121,7 +275,7 @@
 
   function fit() {
     if (!w || !h) return;
-    const pts = geo.vs.filter((v) => alloc.has(v.n.id) && v.n.k !== 5);
+    const pts = geo.vs.filter((v) => alloc.has(v.n.id) && v.n.k !== K.START);
     const use = pts.length > 3 ? pts : geo.vs;
     let x0 = Infinity,
       y0 = Infinity,
@@ -156,73 +310,172 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * tx, dpr * ty);
+    ctx.imageSmoothingQuality = "high";
 
     // Görünür alan (dünya koordinatı) dışındakileri atla
-    const vx0 = -tx / s - 200,
-      vy0 = -ty / s - 200,
-      vx1 = (w - tx) / s + 200,
-      vy1 = (h - ty) / s + 200;
-    const inView = (v: V) => v.x > vx0 && v.x < vx1 && v.y > vy0 && v.y < vy1;
+    const m = 420;
+    const vx0 = -tx / s - m,
+      vy0 = -ty / s - m,
+      vx1 = (w - tx) / s + m,
+      vy1 = (h - ty) / s + m;
+    const inView = (v: { x: number; y: number }) => v.x > vx0 && v.x < vx1 && v.y > vy0 && v.y < vy1;
+    const textured = !!art && s >= LOD;
 
-    const edgePath = (e: E) => {
-      ctx.moveTo(e.a.x, e.a.y);
-      if (e.arc) ctx.arc(e.arc.cx, e.arc.cy, e.arc.r, e.arc.a0, e.arc.a1, e.arc.ccw);
-      else ctx.lineTo(e.b.x, e.b.y);
-    };
-    const lw = Math.max(10, 1.2 / s);
-    ctx.lineCap = "round";
-    const layers: [string, (e: E) => boolean, number][] = [
-      [C.edge, (e) => !(alloc.has(e.a.n.id) && alloc.has(e.b.n.id)), lw],
-      [C.alloc, (e) => alloc.has(e.a.n.id) && alloc.has(e.b.n.id) && !(added.has(e.a.n.id) || added.has(e.b.n.id)), lw * 1.6],
-      [C.added, (e) => alloc.has(e.a.n.id) && alloc.has(e.b.n.id) && (added.has(e.a.n.id) || added.has(e.b.n.id)), lw * 1.6],
-    ];
-    for (const [color, pick, width] of layers) {
-      ctx.beginPath();
-      for (const e of geo.es) if ((inView(e.a) || inView(e.b)) && pick(e)) edgePath(e);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width;
-      ctx.stroke();
+    // Orta: sınıf / ascendancy görseli ve çerçevesi
+    if (art) {
+      const c = centerFile ? img(centerFile) : null;
+      if (c) ctx.drawImage(c, -1500, -1500, 3000, 3000);
+      const start = geo.vs.find((v) => v.n.k === K.START && v.n.classes?.includes(className));
+      const glow = art.sprites["BGTreeActive"];
+      if (start && glow) {
+        ctx.save();
+        ctx.rotate(Math.PI / 2 + Math.atan2(start.y, start.x));
+        sprite(ctx, "BGTreeActive", 0, 0, 2000);
+        ctx.restore();
+      }
+      sprite(ctx, "BGTree", 0, 0, 2000);
     }
 
-    const minR = 1.6 / s;
-    for (const pass of [0, 1, 2]) {
+    // Desenler: alınmış notable'ın deseni yanar, diğerleri soluk
+    if (textured) {
+      for (const v of geo.deco) {
+        if (v.n.fx === undefined || !inView(v)) continue;
+        ctx.globalAlpha = 0.15;
+        sprite(ctx, tree.strings[v.n.fx], v.x, v.y, 380);
+      }
       for (const v of geo.vs) {
-        if (!inView(v)) continue;
-        const isAdded = added.has(v.n.id);
-        const isAlloc = alloc.has(v.n.id);
-        if ((pass === 0 && isAlloc) || (pass === 1 && (!isAlloc || isAdded)) || (pass === 2 && !isAdded)) continue;
-        const r = Math.max(v.r, minR);
-        ctx.beginPath();
-        if (v.n.k === 2) {
-          // keystone: sekizgen
-          for (let i = 0; i < 8; i++) {
-            const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-            ctx[i ? "lineTo" : "moveTo"](v.x + r * Math.cos(a), v.y + r * Math.sin(a));
-          }
-          ctx.closePath();
-        } else if (v.n.k === 3) {
-          ctx.moveTo(v.x, v.y - r);
-          ctx.lineTo(v.x + r, v.y);
-          ctx.lineTo(v.x, v.y + r);
-          ctx.lineTo(v.x - r, v.y);
-          ctx.closePath();
-        } else {
-          ctx.arc(v.x, v.y, r, 0, Math.PI * 2);
+        if (v.n.fx === undefined || !inView(v) || !shown(v)) continue;
+        ctx.globalAlpha = alloc.has(v.n.id) ? 1 : 0.15;
+        sprite(ctx, tree.strings[v.n.fx], v.x, v.y, 380);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // Bağlantılar
+    const edgeState = (e: E) => {
+      const aa = alloc.has(e.a.n.id);
+      const ba = alloc.has(e.b.n.id);
+      if (aa && ba) return added.has(e.a.n.id) || added.has(e.b.n.id) ? "added" : "Active";
+      return aa || ba ? "Intermediate" : "Normal";
+    };
+    const visibleEdges = geo.es.filter((e) => (inView(e.a) || inView(e.b) || e.arc) && shown(e.a) && shown(e.b));
+    if (textured) {
+      for (const pass of ["Normal", "Intermediate", "Active", "added"]) {
+        for (const e of visibleEdges) {
+          if (edgeState(e) !== pass) continue;
+          if (e.arc && !inView({ x: e.arc.cx, y: e.arc.cy }) && !inView(e.a) && !inView(e.b)) continue;
+          const im =
+            pass === "added"
+              ? edgeImage({ ...e, a: { ...e.a, n: { ...e.a.n, asc: undefined, pl: true } } }, "Active")
+              : edgeImage(e, pass);
+          if (!im) continue;
+          if (e.arc) drawArc(ctx, im, e.arc);
+          else drawLine(ctx, im, e);
         }
-        ctx.fillStyle = pass === 0 ? C.node : pass === 1 ? C.alloc : C.added;
-        ctx.fill();
-        ctx.lineWidth = Math.max(v.n.k >= 1 ? 8 : 5, 1 / s);
-        ctx.strokeStyle = pass === 0 ? (v.n.k === 1 || v.n.k === 2 ? C.ringBig : C.ring) : pass === 1 ? C.allocRing : C.addedRing;
+      }
+    } else {
+      const edgePath = (e: E) => {
+        ctx.moveTo(e.a.x, e.a.y);
+        if (e.arc) {
+          const fwd = Math.hypot(e.a.x - (e.arc.cx + e.arc.r * Math.cos(e.arc.start)), e.a.y - (e.arc.cy + e.arc.r * Math.sin(e.arc.start))) < 1;
+          if (fwd) ctx.arc(e.arc.cx, e.arc.cy, e.arc.r, e.arc.start, e.arc.start + e.arc.sweep);
+          else ctx.arc(e.arc.cx, e.arc.cy, e.arc.r, e.arc.start + e.arc.sweep, e.arc.start, true);
+        } else ctx.lineTo(e.b.x, e.b.y);
+      };
+      const lw = Math.max(10, 1.2 / s);
+      ctx.lineCap = "round";
+      const layers: [string, string, number][] = [
+        ["Normal", C.edge, lw],
+        ["Intermediate", C.path, lw],
+        ["Active", C.alloc, lw * 1.6],
+        ["added", C.added, lw * 1.6],
+      ];
+      for (const [state, color, width] of layers) {
+        ctx.beginPath();
+        for (const e of visibleEdges) if (edgeState(e) === state) edgePath(e);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
         ctx.stroke();
       }
     }
 
-    if (hover) {
-      ctx.beginPath();
-      ctx.arc(hover.x, hover.y, Math.max(hover.r, minR) + Math.max(14, 3 / s), 0, Math.PI * 2);
-      ctx.lineWidth = Math.max(6, 1.5 / s);
-      ctx.strokeStyle = C.hover;
-      ctx.stroke();
+    // Node'lar
+    if (textured) {
+      for (const v of geo.vs) {
+        if (!inView(v) || !shown(v)) continue;
+        const id = v.n.id;
+        const on = alloc.has(id) || v === hover;
+        const isAdded = added.has(id);
+        if (isAdded) {
+          const g = ctx.createRadialGradient(v.x, v.y, v.frame * 0.4, v.x, v.y, v.frame * 1.45);
+          g.addColorStop(0, "rgba(200, 225, 255, 0.55)");
+          g.addColorStop(1, "rgba(200, 225, 255, 0)");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(v.x, v.y, v.frame * 1.45, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const frames = v.n.ov
+          ? (v.n.ov.map((i) => tree.strings[i]) as [string, string, string])
+          : FRAMES[v.n.k];
+        const frame = frames ? frames[on ? 0 : reachable.has(id) ? 2 : 1] : null;
+        // Görev ödülü çerçevesi dolu bir disktir; ikonun altına çizilir
+        if (v.n.k === K.QUEST && frame) sprite(ctx, frame, v.x, v.y, v.frame);
+        if (v.n.k === K.JEWEL && frame) {
+          sprite(ctx, frame, v.x, v.y, v.frame);
+          continue;
+        }
+        if (v.icon) {
+          const choice = v.n.k === K.ATTR ? attrs[String(id)] : undefined;
+          const icon = choice ? ATTR_ICON[choice] : v.n.ic !== undefined ? tree.strings[v.n.ic] : "";
+          if (icon) sprite(ctx, icon, v.x, v.y, v.icon, !on);
+        }
+        if (frame && v.n.k !== K.QUEST) {
+          if (v.n.k === K.ASC_START && !on) ctx.globalAlpha = 0.5;
+          sprite(ctx, frame, v.x, v.y, v.frame);
+          ctx.globalAlpha = 1;
+        }
+      }
+    } else {
+      const minR = 1.6 / s;
+      for (const pass of [0, 1, 2]) {
+        for (const v of geo.vs) {
+          if (!inView(v) || !shown(v)) continue;
+          const isAdded = added.has(v.n.id);
+          const isAlloc = alloc.has(v.n.id);
+          if ((pass === 0 && isAlloc) || (pass === 1 && (!isAlloc || isAdded)) || (pass === 2 && !isAdded)) continue;
+          const r = Math.max(v.r, minR);
+          ctx.beginPath();
+          if (v.n.k === K.KEYSTONE) {
+            for (let i = 0; i < 8; i++) {
+              const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+              ctx[i ? "lineTo" : "moveTo"](v.x + r * Math.cos(a), v.y + r * Math.sin(a));
+            }
+            ctx.closePath();
+          } else if (v.n.k === K.JEWEL) {
+            ctx.moveTo(v.x, v.y - r);
+            ctx.lineTo(v.x + r, v.y);
+            ctx.lineTo(v.x, v.y + r);
+            ctx.lineTo(v.x - r, v.y);
+            ctx.closePath();
+          } else {
+            ctx.arc(v.x, v.y, r, 0, Math.PI * 2);
+          }
+          ctx.fillStyle = pass === 0 ? C.node : pass === 1 ? C.alloc : C.added;
+          ctx.fill();
+          ctx.lineWidth = Math.max(v.n.k >= 1 ? 8 : 5, 1 / s);
+          ctx.strokeStyle =
+            pass === 0 ? (v.n.k === K.NOTABLE || v.n.k === K.KEYSTONE ? C.ringBig : C.ring) : pass === 1 ? C.allocRing : C.addedRing;
+          ctx.stroke();
+        }
+      }
+      if (hover) {
+        ctx.beginPath();
+        ctx.arc(hover.x, hover.y, Math.max(hover.r, minR) + Math.max(14, 3 / s), 0, Math.PI * 2);
+        ctx.lineWidth = Math.max(6, 1.5 / s);
+        ctx.strokeStyle = C.hover;
+        ctx.stroke();
+      }
     }
 
     // Yakınlaşınca alınmış notable/keystone adları
@@ -232,10 +485,11 @@
       ctx.textAlign = "center";
       ctx.fillStyle = "#e8dfcf";
       ctx.shadowColor = "#000";
-      ctx.shadowBlur = 3;
+      ctx.shadowBlur = 4;
       for (const v of geo.vs) {
-        if (!inView(v) || !(v.n.k === 1 || v.n.k === 2) || !alloc.has(v.n.id)) continue;
-        ctx.fillText(v.n.name, v.x * s + tx, (v.y + v.r) * s + ty + 13);
+        if (!inView(v) || !(v.n.k === K.NOTABLE || v.n.k === K.KEYSTONE) || !alloc.has(v.n.id)) continue;
+        const r = textured ? v.frame : v.r;
+        ctx.fillText(v.n.name, v.x * s + tx, (v.y + r) * s + ty + 13);
       }
       ctx.shadowBlur = 0;
     }
@@ -245,7 +499,7 @@
   let drag = $state<{ x: number; y: number; tx: number; ty: number; moved: boolean } | null>(null);
 
   function zoomAt(px: number, py: number, f: number) {
-    const s = Math.min(1.2, Math.max(0.015, view.s * f));
+    const s = Math.min(1.5, Math.max(0.015, view.s * f));
     const k = s / view.s;
     view = { s, tx: px - (px - view.tx) * k, ty: py - (py - view.ty) * k };
     draw();
@@ -260,11 +514,14 @@
   function pick(px: number, py: number): V | null {
     const wx = (px - view.tx) / view.s;
     const wy = (py - view.ty) / view.s;
+    const textured = !!art && view.s >= LOD;
     let best: V | null = null;
     let bd = Infinity;
     for (const v of geo.vs) {
+      if (!shown(v) || v.n.k === K.START) continue;
       const d = Math.hypot(v.x - wx, v.y - wy);
-      const lim = Math.max(v.r, 1.6 / view.s) + 6 / view.s;
+      const base = textured ? Math.max(v.frame * 0.8, v.icon) : v.r;
+      const lim = Math.max(base, 1.6 / view.s) + 6 / view.s;
       if (d < lim && d < bd) {
         best = v;
         bd = d;
@@ -310,9 +567,56 @@
       else draw();
     });
     ro.observe(wrap);
+    let unlisten: (() => void) | undefined;
+    let alive = true;
+    listen<{ done: number; total: number }>("tree-art", (e) => {
+      progress = e.payload.done < e.payload.total ? e.payload : null;
+    })
+      .then((u) => (alive ? (unlisten = u) : u()))
+      .catch(() => {});
+    api
+      .treeArt(tree.version)
+      .then((m) => {
+        if (!alive) return;
+        art = m;
+        progress = null;
+        // Atlasları ve bağlantı dokularını önceden yükle
+        for (const a of m.atlases) {
+          img(`${m.version}/${a.file}`);
+          if (a.off) img(`${m.version}/${a.off}`);
+        }
+        for (const f of new Set(Object.values(m.images))) img(`${m.version}/${f}`);
+        draw();
+      })
+      .catch((e) => {
+        if (!alive) return;
+        progress = null;
+        artError = String(e);
+      });
     return () => {
+      alive = false;
       ro.disconnect();
+      unlisten?.();
       cancelAnimationFrame(raf);
+    };
+  });
+
+  // Ortadaki görsel: ascendancy varsa onun, yoksa sınıfın
+  $effect(() => {
+    const name = (ascendancy && tree.ascBg?.[ascendancy]?.image) || tree.classBg?.[className];
+    if (!art || !name || !(name in art.centers)) return;
+    let alive = true;
+    api
+      .treeCenter(tree.version, name)
+      .then((f) => {
+        if (alive) {
+          centerFile = f;
+          draw();
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
     };
   });
 
@@ -325,11 +629,14 @@
   $effect(() => {
     void alloc;
     void added;
+    void attrs;
     draw();
   });
 
   const kindLabel = (k: number) =>
-    ["", $t("tree.notable"), $t("tree.keystone"), $t("tree.jewel"), "", $t("tree.start"), $t("tree.ascStart")][k] ?? "";
+    ["", $t("tree.notable"), $t("tree.keystone"), $t("tree.jewel"), "", $t("tree.start"), $t("tree.ascStart"), "", ""][k] ?? "";
+  const hoverAttr = $derived(hover && hover.n.k === K.ATTR ? ATTR_NAME[attrs[String(hover.n.id)] ?? ""] : undefined);
+  const hoverLines = $derived(hoverAttr ? [hoverAttr[1]] : (hover?.n.stats ?? []));
 </script>
 
 <div class="tree" bind:this={wrap}>
@@ -355,16 +662,25 @@
     <button class="tb" onclick={fit} title={$t("tree.fit")}><Icon name="max" size={13} /></button>
   </div>
 
+  {#if progress}
+    <div class="status">
+      <span class="spin"></span>
+      {$t("tree.artLoading", { done: progress.done, total: progress.total })}
+    </div>
+  {:else if artError}
+    <div class="status faint" title={artError}>{$t("tree.artError")}</div>
+  {/if}
+
   {#if hover}
     <div
       class={["tip", { up: tip.y + 16 > h - 160 }]}
       style="left: {Math.min(tip.x + 16, w - 300)}px; top: {tip.y + 16 > h - 160 ? tip.y - 16 : tip.y + 16}px"
     >
       <div class="tn" lang="en">
-        {hover.n.name}
+        {hoverAttr ? hoverAttr[0] : hover.n.name}
         {#if kindLabel(hover.n.k)}<span class="tk">{kindLabel(hover.n.k)}</span>{/if}
       </div>
-      {#each hover.n.stats ?? [] as line}
+      {#each hoverLines as line}
         <div class="ts" lang="en">{line}</div>
       {/each}
       {#if added.has(hover.n.id)}
@@ -385,8 +701,8 @@
     overflow: hidden;
     border-radius: var(--radius-sm);
     background:
-      radial-gradient(ellipse at center, rgba(201, 166, 94, 0.05), transparent 70%),
-      var(--bg-1);
+      radial-gradient(ellipse at center, rgba(201, 166, 94, 0.04), transparent 70%),
+      #080706;
   }
   canvas {
     display: block;
@@ -422,6 +738,33 @@
   .tb:hover {
     color: var(--gold-bright);
     border-color: var(--gold-dim);
+  }
+  .status {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--line);
+    background: rgba(12, 10, 9, 0.85);
+    font-size: 11.5px;
+    color: var(--text-dim);
+  }
+  .spin {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 2px solid var(--gold-dim);
+    border-top-color: transparent;
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
   .tip {
     position: absolute;
@@ -462,6 +805,6 @@
     color: #e0b85a;
   }
   .tf.added {
-    color: #6fd39a;
+    color: #cfe3ff;
   }
 </style>

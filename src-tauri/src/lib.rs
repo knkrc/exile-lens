@@ -14,6 +14,7 @@ mod pob;
 mod secrets;
 mod settings;
 mod trade;
+mod tree_art;
 
 use hotkeys::HotkeyState;
 use settings::{Settings, SettingsState};
@@ -193,6 +194,21 @@ async fn passive_tree(app: AppHandle, version: Option<String>) -> CmdResult<Arc<
 }
 
 #[tauri::command]
+async fn tree_art(app: AppHandle, version: Option<String>) -> CmdResult<Arc<tree_art::ArtManifest>> {
+    tree_art::prepare(&app, version.as_deref().unwrap_or(passive_tree::DEFAULT_VERSION)).await
+}
+
+#[tauri::command]
+async fn tree_center(app: AppHandle, version: Option<String>, name: String) -> CmdResult<String> {
+    tree_art::center(&app, version.as_deref().unwrap_or(passive_tree::DEFAULT_VERSION), &name).await
+}
+
+#[tauri::command]
+async fn gem_art(app: AppHandle, gems: Vec<tree_art::GemKey>) -> CmdResult<Vec<Option<tree_art::GemArt>>> {
+    tree_art::gem_art(&app, gems).await
+}
+
+#[tauri::command]
 fn campaign_state(tracker: State<campaign::CampaignTracker>) -> campaign::CampaignState {
     tracker.get()
 }
@@ -265,6 +281,12 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_opener::init())
+        // Ağaç ve gem dokuları: http://art.localhost/<yol>
+        .register_asynchronous_uri_scheme_protocol("art", |ctx, req, responder| {
+            let app = ctx.app_handle().clone();
+            let path = req.uri().path().to_string();
+            std::thread::spawn(move || responder.respond(tree_art::serve(&app, &path)));
+        })
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
@@ -302,6 +324,7 @@ pub fn run() {
             app.manage(Arc::new(route_widget::RouteState::load(&handle)));
             app.manage(build_library::Library::load(&handle));
             app.manage(passive_tree::TreeCache::default());
+            app.manage(tree_art::ArtState::default());
             overlay::setup_route_widget(&handle);
             route_widget::spawn_hit_watcher(handle.clone());
             campaign::spawn_watcher(handle.clone());
@@ -349,6 +372,9 @@ pub fn run() {
             library_follow,
             follow_info,
             passive_tree,
+            tree_art,
+            tree_center,
+            gem_art,
             game_focused,
             has_poesessid,
             set_poesessid,

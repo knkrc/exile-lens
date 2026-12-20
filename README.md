@@ -19,7 +19,7 @@ Rust ([Tauri 2](https://tauri.app)) arka uç + Svelte 5 arayüz.
 | Stash'in tamamı (PoE2 için GGG'nin stash API'si yok) | ⏸️ |
 | Kampanya rotası: Client.txt'den bölge takibi, 6 act + endgame rehberi, oyun üstü widget (Ctrl+Shift+R) | ✅ |
 | Popüler buildler: poe.ninja ascendancy popülerliği (lig bazında, trendli) + uygulama içi rehber penceresi (poe.ninja, Mobalytics, Maxroll) | ✅ |
-| Build'lerim: Path of Building kodunu içe aktar (panodan otomatik fark eder); passive tree adımları (yakınlaştırılabilir, adımlar arası fark), gem'ler, item'lar, yazarın notları; guide yan pencerede | ✅ |
+| Build'lerim: Path of Building kodunu içe aktar (panodan otomatik fark eder); passive tree oyundaki görselleriyle (node ikonları, çerçeveler, bağlantılar, ascendancy) ve adımlar arası farkla, gem'ler ikonlarıyla, item'lar, yazarın notları; guide yan pencerede | ✅ |
 | Build takibi: karakter level'ına göre hedef tree adımı, level atlayınca oyun üstü widget'ta hatırlatma | ✅ |
 
 ## Kullanım
@@ -73,6 +73,7 @@ src-tauri/src/
   pob.rs                  Path of Building kodu çözücü (base64 + zlib + XML)
   build_library.rs        İçe aktarılan build'lerin yerel kütüphanesi ve takip
   passive_tree.rs         PoE2 passive tree verisi (indirme, konum hesabı, önbellek)
+  tree_art.rs             Ağaç ve gem görselleri (DDS çözme, atlas, art:// protokolü)
   hotkeys.rs, game.rs     Global kısayollar, oyun penceresi tespiti, Ctrl+Alt+C
   overlay.rs              Overlay penceresi konumlandırma
   secrets.rs              Windows Credential Manager
@@ -82,4 +83,12 @@ src-tauri/src/
 
 [MIT](LICENSE)
 
-Passive tree verisi [Path of Building Community (PoE2)](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) projesinden (MIT) ilk açılışta indirilir ve yerelde önbelleğe alınır.
+Passive tree verisi ve görselleri [Path of Building Community (PoE2)](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) projesinden (MIT), gem ikonları [RePoE](https://github.com/repoe-fork/repoe-fork) projesinden ilk açılışta indirilir ve yerelde önbelleğe alınır (~100 MB). Oyun görselleri Grinding Gear Games'e aittir ve bu repoda bulunmaz.
+
+Tarayıcı önizlemesinde (`npm run dev`) gerçek görselleri görmek için bir kez çalıştır:
+
+```
+cd src-tauri
+EL_TREE_OUT=../static/devart/tree.json cargo test real_tree -- --ignored
+EL_ART_DIR=../static/devart EL_ART_CENTER=ClassesInfernalist cargo test real_art_all -- --ignored
+```

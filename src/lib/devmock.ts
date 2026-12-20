@@ -16,11 +16,21 @@ export function installDevMock() {
   if (new URLSearchParams(location.search).has("levelup")) {
     setTimeout(() => emit("campaign", { ...mockCampaign(), charLevel: 31 }), 1500);
   }
+  // Oyun dokuları: `cargo test real_art_all` ile static/devart altına üretilir (repo'ya girmez)
+  (window as { __EL_DEVART__?: string }).__EL_DEVART__ = "/devart/";
   mockIPC((cmd, args) => {
     const a = (args ?? {}) as Record<string, unknown>;
     switch (cmd) {
       case "passive_tree":
-        return mockTree();
+        return fetch("/devart/tree.json")
+          .then((r) => (r.ok ? r.json() : Promise.reject()))
+          .catch(() => mockTree());
+      case "tree_art":
+        return fetch("/devart/1_0/manifest.json").then((r) => (r.ok ? r.json() : Promise.reject("no-art")));
+      case "tree_center":
+        return `1_0/center/${String(a.name)}.png`;
+      case "gem_art":
+        return (a.gems as { name: string }[]).map((g) => MOCK_GEMS[g.name] ?? null);
       case "library_list":
         return mockLib.list();
       case "library_get":
@@ -172,6 +182,13 @@ interface MockTree {
 let treeP: Promise<MockTree> | null = null;
 
 /** Rust'taki passive_tree::process ile aynı dönüşüm (yalnızca geliştirme) */
+const MOCK_GEMS: Record<string, { file: string | null; color: string }> = {
+  Fireball: { file: "gems/Art_2DArt_SkillIcons_4k_SorceressGreaterFireball.png", color: "b" },
+  "Flame Wall": { file: "gems/Art_2DArt_SkillIcons_4k_SorceressFlameWall.png", color: "b" },
+  "Fire Penetration": { file: "gems/Art_2DArt_SkillIcons_Support_4k_FirePenetrationSupport.png", color: "r" },
+  Scattershot: { file: null, color: "g" },
+};
+
 function mockTree(): Promise<MockTree> {
   treeP ??= fetch(TREE_URL)
     .then((r) => r.json())

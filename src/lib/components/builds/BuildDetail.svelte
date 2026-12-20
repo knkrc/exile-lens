@@ -7,7 +7,7 @@
   import { t } from "$lib/i18n";
   import { settings } from "$lib/stores";
   import { campaign } from "$lib/campaign/store";
-  import { api, errorCode, type BuildEntry, type PassiveTree, type PobBuild } from "$lib/api";
+  import { api, artUrl, errorCode, type BuildEntry, type GemArt, type PassiveTree, type PobBuild, type PobGem } from "$lib/api";
   import { stepForLevel, pobColorRuns, slotRank, itemTradeUrl, rarityVar } from "$lib/builds";
 
   interface Props {
@@ -27,6 +27,32 @@
   let step = $state(0);
   let manualStep = $state(false);
   let skillSet = $state(0);
+  // Gem ikonları ve renkleri (RePoE); yüklenene kadar boş soket
+  let gemArts = $state.raw(new Map<string, GemArt | null>());
+  const gemKey = (g: PobGem) => `${g.skillId}|${g.gemId}|${g.name}`;
+  const GEM_COLOR: Record<string, string> = { r: "#d24a3c", g: "#7dbb45", b: "#4d82e4", w: "#d8d2c4" };
+  const gemColor = (g: PobGem) => GEM_COLOR[gemArts.get(gemKey(g))?.color ?? ""] ?? "var(--line-strong)";
+  const gemFile = (g: PobGem) => gemArts.get(gemKey(g))?.file ?? null;
+  $effect(() => {
+    if (!build) return;
+    const keys = new Map<string, PobGem>();
+    for (const set of build.skillSets) for (const g of set.groups) for (const gem of g.gems) keys.set(gemKey(gem), gem);
+    const list = [...keys.values()];
+    if (!list.length) return;
+    let alive = true;
+    api
+      .gemArt(list.map((g) => ({ skillId: g.skillId ?? "", gemId: g.gemId ?? "", name: g.name })))
+      .then((arts) => {
+        if (!alive) return;
+        const m = new Map<string, GemArt | null>();
+        list.forEach((g, i) => m.set(gemKey(g), arts[i] ?? null));
+        gemArts = m;
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  });
   let itemSet = $state(0);
   let editing = $state(false);
   let draftName = $state("");
@@ -257,6 +283,7 @@
               ascendancy={build.ascendancy}
               nodes={spec.nodes}
               prev={prevSpec?.nodes ?? null}
+              attrs={spec.attrs}
             />
           {:else if treeError}
             <p class="msg bad">{$t("tree.error")} <span class="faint">({treeError})</span></p>
@@ -285,10 +312,18 @@
                   <span class="label" lang="en">{g.label || g.slot}</span>
                 {/if}
                 {#each g.gems as gem}
-                  <div class={["gem", { support: gem.support, off: !gem.enabled }]}>
-                    <span class="gname" lang="en">{gem.name}</span>
-                    <span class="glvl">
-                      {gem.level}{#if gem.quality}<span class="q">/{gem.quality}%</span>{/if}
+                  <div
+                    class={["gem", { support: gem.support, off: !gem.enabled }]}
+                    style="--gc: {gemColor(gem)}"
+                  >
+                    <span class="sock">
+                      {#if gemFile(gem)}<img src={artUrl(gemFile(gem)!)} alt="" draggable="false" />{/if}
+                    </span>
+                    <span class="gtext">
+                      <span class="gname" lang="en">{gem.name}</span>
+                      <span class="glvl" lang="en">
+                        Level {gem.level}{#if gem.quality}<span class="q">&nbsp;· {gem.quality}% Quality</span>{/if}
+                      </span>
                     </span>
                   </div>
                 {/each}
@@ -549,10 +584,12 @@
     display: inline-block;
   }
   .sw.alloc {
-    background: #c4952c;
+    background: #e0a64a;
+    box-shadow: 0 0 6px rgba(224, 166, 74, 0.7);
   }
   .sw.added {
-    background: #3ba86a;
+    background: #cfe3ff;
+    box-shadow: 0 0 6px rgba(200, 225, 255, 0.8);
   }
   .follow-note {
     margin-left: auto;
@@ -619,28 +656,70 @@
     opacity: 0.5;
   }
   .gem {
+    position: relative;
     display: flex;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 3px 0;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 0;
     font-size: 13px;
+  }
+  /* Soket: oyundaki gibi yuvarlak ikon, rengi gem'in attribute rengi */
+  .sock {
+    position: relative;
+    flex: none;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 2px solid var(--gc);
+    background: radial-gradient(circle at 50% 40%, #1c1814, #070605);
+    box-shadow:
+      0 0 0 1px rgba(0, 0, 0, 0.8),
+      0 0 12px color-mix(in srgb, var(--gc) 45%, transparent),
+      inset 0 0 8px rgba(0, 0, 0, 0.9);
+  }
+  .sock img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .sock::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 -6px 10px rgba(0, 0, 0, 0.55);
+    pointer-events: none;
+  }
+  .gtext {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
   }
   .gem .gname {
     color: var(--r-gem);
     font-weight: 600;
   }
   .gem.support {
-    padding-left: 14px;
-    position: relative;
+    margin-left: 23px;
+    padding-left: 18px;
   }
+  .gem.support .sock {
+    width: 34px;
+    height: 34px;
+  }
+  /* Support'ları ana gem'e bağlayan çizgi */
   .gem.support::before {
     content: "";
     position: absolute;
-    left: 3px;
-    top: 50%;
-    width: 6px;
-    height: 1px;
-    background: var(--line-strong);
+    left: 0;
+    top: -6px;
+    bottom: 50%;
+    width: 16px;
+    border-left: 2px solid color-mix(in srgb, var(--gc) 55%, #3a3128);
+    border-bottom: 2px solid color-mix(in srgb, var(--gc) 55%, #3a3128);
+    border-bottom-left-radius: 8px;
   }
   .gem.support .gname {
     color: var(--text);
@@ -648,10 +727,13 @@
   }
   .gem.off {
     opacity: 0.45;
+  }
+  .gem.off .gname {
     text-decoration: line-through;
   }
   .glvl {
     color: var(--text-dim);
+    font-size: 11.5px;
     font-variant-numeric: tabular-nums;
   }
   .q {

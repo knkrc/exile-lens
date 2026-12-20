@@ -210,6 +210,8 @@ export interface PobSpec {
   treeVersion: string;
   nodes: number[];
   level: number | null;
+  /** Attribute node seçimleri: id -> s | d | i */
+  attrs?: Record<string, "s" | "d" | "i">;
 }
 
 export interface PobGem {
@@ -218,6 +220,8 @@ export interface PobGem {
   quality: number;
   enabled: boolean;
   support: boolean;
+  skillId: string;
+  gemId: string;
 }
 
 export interface PobSkillGroup {
@@ -279,6 +283,22 @@ export interface TreeNode {
   asc?: string;
   /** Başlangıç node'unun sınıfları */
   classes?: string[];
+  /** İkon (strings sırası) */
+  ic?: number;
+  /** Alınınca yanan desen (strings sırası) */
+  fx?: number;
+  /** Özel çerçeve: alınmış, alınmamış, alınabilir (strings sırası) */
+  ov?: [number, number, number];
+  /** Bağlantıları "planned" dokusuyla */
+  pl?: boolean;
+  /** Koşula bağlı: sadece alınmışsa gösterilir */
+  lk?: boolean;
+}
+
+export interface AscBg {
+  x: number;
+  y: number;
+  image: string;
 }
 
 export interface PassiveTree {
@@ -286,6 +306,43 @@ export interface PassiveTree {
   nodes: TreeNode[];
   /** [a, b, arc radius]: 0 = straight; sign = bend direction */
   edges: [number, number, number][];
+  strings: string[];
+  classBg: Record<string, string>;
+  ascBg: Record<string, AscBg>;
+  orbitRadii: number[];
+}
+
+export interface ArtAtlas {
+  file: string;
+  off?: string;
+  cw: number;
+  ch: number;
+  cols: number;
+  scale: number;
+}
+
+export interface TreeArt {
+  version: string;
+  atlases: ArtAtlas[];
+  /** doku adı -> [atlas, hücre, x, y, genişlik, yükseklik] (atlas pikseli, hücre içinde) */
+  sprites: Record<string, [number, number, number, number, number, number]>;
+  images: Record<string, string>;
+  centers: Record<string, number>;
+}
+
+export interface GemArt {
+  file: string | null;
+  /** r | g | b | w */
+  color: string;
+}
+
+/** Rust'ın sunduğu doku dosyası (art protokolü) */
+export function artUrl(path: string): string {
+  // Tarayıcı önizlemesi (devmock): dokular static/devart altından
+  const dev = typeof window !== "undefined" ? (window as { __EL_DEVART__?: string }).__EL_DEVART__ : undefined;
+  if (dev) return dev + path;
+  const win = typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent);
+  return win ? `http://art.localhost/${path}` : `art://localhost/${path}`;
 }
 
 export const api = {
@@ -322,6 +379,9 @@ export const api = {
   libraryFollow: (id: string | null) => invoke<void>("library_follow", { id }),
   followInfo: () => invoke<FollowInfo | null>("follow_info"),
   passiveTree: (version?: string) => invoke<PassiveTree>("passive_tree", { version: version ?? null }),
+  treeArt: (version?: string) => invoke<TreeArt>("tree_art", { version: version ?? null }),
+  treeCenter: (version: string, name: string) => invoke<string>("tree_center", { version, name }),
+  gemArt: (gems: { skillId: string; gemId: string; name: string }[]) => invoke<(GemArt | null)[]>("gem_art", { gems }),
   hasPoesessid: () => invoke<boolean>("has_poesessid"),
   setPoesessid: (value: string | null) => invoke<void>("set_poesessid", { value }),
   gameFocused: () => invoke<boolean>("game_focused"),

@@ -12,10 +12,12 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 use tauri::{AppHandle, Manager};
 
-const SOURCE: &str =
+pub const SOURCE: &str =
     "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/dev/src/TreeData";
 const REFRESH: Duration = Duration::from_secs(7 * 24 * 3600);
 pub const DEFAULT_VERSION: &str = "1_0";
+/// Önbellekteki işlenmiş biçimin sürümü (alan eklenince artar)
+const FORMAT: &str = "v4";
 
 /// Node türü (arayüzde şekil ve boyut)
 pub mod kind {
@@ -26,6 +28,10 @@ pub mod kind {
     pub const ATTRIBUTE: u8 = 4;
     pub const CLASS_START: u8 = 5;
     pub const ASC_START: u8 = 6;
+    /// Grup ortasındaki süs deseni (tıklanmaz, bağlantısı yok)
+    pub const ONLY_IMAGE: u8 = 7;
+    /// Görev ödülü node'u
+    pub const QUEST: u8 = 8;
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -42,14 +48,50 @@ pub struct TreeNode {
     /// Başlangıç node'u ise sınıflar (ör. ["Witch", "Sorceress"])
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub classes: Vec<String>,
+    /// İkon (`strings` tablosunda sıra)
+    #[serde(default)]
+    pub ic: u32,
+    /// Alınınca yanan arka plan deseni (`strings`)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fx: Option<u32>,
+    /// Özel çerçeve: alınmış, alınmamış, alınabilir (`strings`)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ov: Option<[u32; 3]>,
+    /// Bağlantıları "planned" dokusuyla çizilir
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pl: bool,
+    /// Koşula bağlı node: oyunda gizli, sadece build almışsa gösterilir
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lk: bool,
+}
+
+/// Ascendancy arka planı: oyundaki konumu ve doku adı
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct AscBg {
+    pub x: f32,
+    pub y: f32,
+    pub image: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
 pub struct PassiveTree {
     pub version: String,
     pub nodes: Vec<TreeNode>,
     /// (a, b, yay yarıçapı): 0 düz çizgi; işaret yayın yönü
     pub edges: Vec<(u32, u32, f32)>,
+    /// Doku adları (ikon, desen, çerçeve); node'lar sıra numarasıyla gösterir
+    #[serde(default)]
+    pub strings: Vec<String>,
+    /// Sınıf -> ortadaki sınıf görseli
+    #[serde(default)]
+    pub class_bg: HashMap<String, String>,
+    /// Ascendancy (id ve adıyla) -> arka plan
+    #[serde(default)]
+    pub asc_bg: HashMap<String, AscBg>,
+    /// Yörünge yarıçapları (yay dokusunu seçmek için)
+    #[serde(default)]
+    pub orbit_radii: Vec<f32>,
 }
 
 impl PassiveTree {
@@ -64,6 +106,8 @@ impl PassiveTree {
 #[derive(Deserialize)]
 struct RawTree {
     constants: RawConstants,
+    #[serde(default)]
+    classes: Vec<RawClass>,
     groups: Vec<Option<RawGroup>>,
     nodes: HashMap<String, RawNode>,
 }
@@ -73,6 +117,40 @@ struct RawTree {
 struct RawConstants {
     orbit_radii: Vec<f64>,
     orbit_angles_by_orbit: Vec<Vec<f64>>,
+}
+
+#[derive(Deserialize)]
+struct RawClass {
+    name: String,
+    background: Option<RawBg>,
+    #[serde(default)]
+    ascendancies: Vec<RawAsc>,
+}
+
+#[derive(Deserialize)]
+struct RawAsc {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    name: String,
+    background: Option<RawBg>,
+}
+
+#[derive(Deserialize)]
+struct RawBg {
+    #[serde(default)]
+    x: f64,
+    #[serde(default)]
+    y: f64,
+    image: String,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct RawOverlay {
+    alloc: String,
+    unalloc: String,
+    path: String,
 }
 
 #[derive(Deserialize)]
@@ -98,6 +176,16 @@ struct RawNode {
     is_ascendancy_start: bool,
     classes_start: Option<Vec<String>>,
     is_only_image: bool,
+    is_quest_reward: bool,
+    icon: String,
+    active_effect_image: Option<String>,
+    node_overlay: Option<RawOverlay>,
+    connection_art: Option<String>,
+    unlock_constraint: Option<serde_json::Value>,
+    /// Anoint tarifi (yalnız anoint ile alınan notable'larda tek başına durur)
+    recipe: Option<serde_json::Value>,
+    /// Lig mekaniğine bağlı ek jewel yuvası
+    sinister: bool,
 }
 
 #[derive(Deserialize)]
@@ -112,16 +200,43 @@ pub fn process(version: &str, json: &str) -> Result<PassiveTree, String> {
     let c = &raw.constants;
     let mut nodes = Vec::with_capacity(raw.nodes.len());
     let mut conns: Vec<(u32, u32, i64)> = vec![];
-    for (id, n) in &raw.nodes {
-        let Ok(id) = id.parse::<u32>() else { continue };
-        if n.is_only_image {
+    let mut strings: Vec<String> = vec![];
+    let mut index: HashMap<String, u32> = HashMap::new();
+    let mut intern = |s: &str| -> u32 {
+        if let Some(i) = index.get(s) {
+            return *i;
+        }
+        let i = strings.len() as u32;
+        strings.push(s.to_string());
+        index.insert(s.to_string(), i);
+        i
+    };
+    // Kararlı sıra için id'ye göre dolaş
+    let mut raw_nodes: Vec<(u32, &RawNode)> =
+        raw.nodes.iter().filter_map(|(k, v)| k.parse::<u32>().ok().map(|id| (id, v))).collect();
+    raw_nodes.sort_by_key(|(id, _)| *id);
+    // Bağlantılar tek yönlü yazılıyor: bir node'a başka node'lardan gelenleri de say
+    let linked: std::collections::HashSet<u32> =
+        raw.nodes.values().flat_map(|n| n.connections.iter().map(|c| c.id)).collect();
+    for (id, n) in raw_nodes {
+        // Oyundaki ağaçta görünmeyen, hiçbir yere bağlı olmayan node'lar:
+        // yalnız anoint ile alınan notable'lar ve lig mekaniğinin ek yuvaları
+        if (n.recipe.is_some() || n.sinister) && n.connections.is_empty() && !linked.contains(&id) {
+            continue;
+        }
+        // Koşullu süs desenleri (ör. lig mekaniği) çizilmez
+        if n.is_only_image && (n.unlock_constraint.is_some() || n.active_effect_image.is_none()) {
             continue;
         }
         let (Some(g), Some(o), Some(oi)) = (n.group, n.orbit, n.orbit_index) else { continue };
         let Some(Some(gr)) = g.checked_sub(1).and_then(|i| raw.groups.get(i)) else { continue };
         let r = c.orbit_radii.get(o).copied().unwrap_or(0.0);
         let a = c.orbit_angles_by_orbit.get(o).and_then(|v| v.get(oi)).copied().unwrap_or(0.0);
-        let k = if n.classes_start.is_some() {
+        let k = if n.is_only_image {
+            kind::ONLY_IMAGE
+        } else if n.is_quest_reward {
+            kind::QUEST
+        } else if n.classes_start.is_some() {
             kind::CLASS_START
         } else if n.is_ascendancy_start {
             kind::ASC_START
@@ -145,7 +260,15 @@ pub fn process(version: &str, json: &str) -> Result<PassiveTree, String> {
             stats: n.stats.clone(),
             asc: n.ascendancy_name.clone(),
             classes: n.classes_start.clone().unwrap_or_default(),
+            ic: intern(&n.icon),
+            fx: n.active_effect_image.as_deref().map(&mut intern),
+            ov: n.node_overlay.as_ref().map(|o| [intern(&o.alloc), intern(&o.unalloc), intern(&o.path)]),
+            pl: n.connection_art.as_deref() == Some("CharacterPlanned"),
+            lk: n.unlock_constraint.is_some(),
         });
+        if k == kind::ONLY_IMAGE {
+            continue;
+        }
         for cn in &n.connections {
             conns.push((id, cn.id, cn.orbit));
         }
@@ -157,7 +280,11 @@ pub fn process(version: &str, json: &str) -> Result<PassiveTree, String> {
     for (a, b, orbit) in conns {
         let (Some((asc_a, ka)), Some((asc_b, kb))) = (present.get(&a), present.get(&b)) else { continue };
         // Ana ağaç ile ascendancy arasındaki bağlantı çizilmez (uzakta durur)
-        if asc_a != asc_b || *ka == kind::CLASS_START && *kb == kind::ASC_START {
+        if asc_a != asc_b
+            || *ka == kind::CLASS_START && *kb == kind::ASC_START
+            || *ka == kind::ONLY_IMAGE
+            || *kb == kind::ONLY_IMAGE
+        {
             continue;
         }
         if orbit.abs() >= i32::MAX as i64 {
@@ -172,7 +299,24 @@ pub fn process(version: &str, json: &str) -> Result<PassiveTree, String> {
         edges.push(if a < b { (a, b, r) } else { (b, a, -r) });
     }
     edges.sort_by_key(|e| (e.0, e.1));
-    Ok(PassiveTree { version: version.to_string(), nodes, edges })
+    let mut class_bg = HashMap::new();
+    let mut asc_bg = HashMap::new();
+    for cl in &raw.classes {
+        if let Some(bg) = &cl.background {
+            class_bg.insert(cl.name.clone(), bg.image.clone());
+        }
+        for a in &cl.ascendancies {
+            let Some(bg) = &a.background else { continue };
+            let v = AscBg { x: bg.x as f32, y: bg.y as f32, image: bg.image.clone() };
+            for key in [&a.id, &a.name] {
+                if !key.is_empty() {
+                    asc_bg.insert(key.clone(), v.clone());
+                }
+            }
+        }
+    }
+    let orbit_radii = c.orbit_radii.iter().map(|r| *r as f32).collect();
+    Ok(PassiveTree { version: version.to_string(), nodes, edges, strings, class_bg, asc_bg, orbit_radii })
 }
 
 // --- önbellek ------------------------------------------------------------------
@@ -189,7 +333,7 @@ fn cache_path(app: &AppHandle, v: &str) -> PathBuf {
         .app_local_data_dir()
         .unwrap_or_else(|_| PathBuf::from("."))
         .join("tree")
-        .join(format!("{v}.json"))
+        .join(format!("{v}.{FORMAT}.json"))
 }
 
 fn read_cache(path: &PathBuf) -> Option<(PassiveTree, bool)> {
@@ -270,17 +414,28 @@ mod tests {
         let json = r#"{
           "constants": {"orbitRadii": [0, 82], "orbitAnglesByOrbit": [[0], [0, 1.5707963267949, 3.14159265358979]]},
           "groups": [{"x": 100, "y": 200}, null, {"x": 0, "y": 0}],
+          "classes": [{"name": "Witch", "background": {"image": "ClassesWitch"},
+                       "ascendancies": [{"id": "Lich", "name": "Lich", "background": {"x": 5, "y": 6, "image": "ClassesLich"}}]}],
           "nodes": {
             "1": {"group": 1, "orbit": 0, "orbitIndex": 0, "name": "Start", "classesStart": ["Witch"], "connections": [{"id": 2, "orbit": 0}]},
             "2": {"group": 1, "orbit": 1, "orbitIndex": 1, "name": "Arc", "isNotable": true, "stats": ["x"], "connections": [{"id": 1, "orbit": 0}, {"id": 3, "orbit": -1}]},
             "3": {"group": 1, "orbit": 1, "orbitIndex": 2, "name": "K", "isKeystone": true, "connections": [{"id": 4, "orbit": 2147483647}]},
             "4": {"group": 3, "orbit": 0, "orbitIndex": 0, "name": "Asc", "ascendancyName": "Lich", "isAscendancyStart": true, "connections": [{"id": 1, "orbit": 0}]},
+            "5": {"group": 3, "orbit": 0, "orbitIndex": 0, "name": "Deco", "isOnlyImage": true, "icon": "I", "activeEffectImage": "P"},
+            "6": {"group": 3, "orbit": 0, "orbitIndex": 0, "name": "Gated", "isOnlyImage": true, "activeEffectImage": "P", "unlockConstraint": {"x": 1}},
+            "7": {"group": 1, "orbit": 0, "orbitIndex": 0, "name": "AnointOnly", "isNotable": true, "recipe": ["A"], "connections": []},
+            "8": {"group": 1, "orbit": 0, "orbitIndex": 0, "name": "Sinister", "isJewelSocket": true, "sinister": true, "connections": []},
             "root": {"connections": []}
           }
         }"#;
         let t = process("1_0", json).unwrap();
         let n = t.by_id();
-        assert_eq!(n.len(), 4);
+        assert_eq!(n.len(), 5, "koşullu süs deseni, yalnız anoint notable'ı ve ek yuva atlanır");
+        assert_eq!(n[&5].k, kind::ONLY_IMAGE);
+        assert_eq!(t.strings[n[&5].fx.unwrap() as usize], "P");
+        assert_eq!(t.strings[n[&5].ic as usize], "I");
+        assert_eq!(t.class_bg["Witch"], "ClassesWitch");
+        assert_eq!((t.asc_bg["Lich"].x, t.asc_bg["Lich"].image.as_str()), (5.0, "ClassesLich"));
         assert_eq!((n[&1].x, n[&1].y, n[&1].k), (100.0, 200.0, kind::CLASS_START));
         assert_eq!(n[&1].classes, vec!["Witch"]);
         // orbitIndex 1 = 90°: sağa 82
@@ -301,6 +456,11 @@ mod tests {
         let notables = t.nodes.iter().filter(|n| n.k == kind::NOTABLE).count();
         println!("node {} edge {} notable {}", t.nodes.len(), t.edges.len(), notables);
         assert!(t.nodes.len() > 4000 && t.edges.len() > 4000);
-        println!("json {} KB", serde_json::to_vec(&t).unwrap().len() / 1024);
+        let json = serde_json::to_vec(&t).unwrap();
+        println!("json {} KB", json.len() / 1024);
+        // Tarayıcı önizlemesi için: EL_TREE_OUT=static/devart/tree.json
+        if let Ok(out) = std::env::var("EL_TREE_OUT") {
+            std::fs::write(out, json).unwrap();
+        }
     }
 }

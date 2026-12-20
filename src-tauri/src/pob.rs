@@ -26,6 +26,9 @@ pub struct Spec {
     pub nodes: Vec<u32>,
     /// Başlıktaki level (ör. "Level 30-45" -> 45); otomatik takip için
     pub level: Option<u32>,
+    /// Attribute node seçimleri: node id -> 's' | 'd' | 'i'
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub attrs: std::collections::BTreeMap<u32, char>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -36,6 +39,9 @@ pub struct Gem {
     pub quality: u32,
     pub enabled: bool,
     pub support: bool,
+    /// PoB'deki skillId / gemId (ikon eşleştirme için)
+    pub skill_id: String,
+    pub gem_id: String,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -206,11 +212,20 @@ pub fn parse(xml: &str) -> Result<Build, PobError> {
         for s in t.children().filter(|c| c.has_tag_name("Spec")) {
             let title = attr(s, "title");
             let title = if title.is_empty() { format!("Tree {}", b.specs.len() + 1) } else { title.to_string() };
+            let mut attrs = std::collections::BTreeMap::new();
+            for o in s.descendants().filter(|c| c.has_tag_name("AttributeOverride")) {
+                for (key, ch) in [("strNodes", 's'), ("dexNodes", 'd'), ("intNodes", 'i')] {
+                    for id in attr(o, key).split(',').filter_map(|v| v.trim().parse::<u32>().ok()) {
+                        attrs.insert(id, ch);
+                    }
+                }
+            }
             b.specs.push(Spec {
                 level: spec_level(&title),
                 title,
                 tree_version: attr(s, "treeVersion").to_string(),
                 nodes: attr(s, "nodes").split(',').filter_map(|v| v.trim().parse().ok()).collect(),
+                attrs,
             });
         }
         b.active_spec = (active - 1).min(b.specs.len().saturating_sub(1));
@@ -235,6 +250,8 @@ pub fn parse(xml: &str) -> Result<Build, PobError> {
                         quality: num(gm, "quality"),
                         enabled: attr(gm, "enabled") != "false",
                         support: id.contains("Support"),
+                        skill_id: attr(gm, "skillId").to_string(),
+                        gem_id: attr(gm, "gemId").to_string(),
                     }
                 })
                 .filter(|g| !g.name.is_empty())
@@ -392,7 +409,7 @@ pub(crate) const SAMPLE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
   </Build>
   <Tree activeSpec="2">
     <Spec title="Level 1-30" treeVersion="1_0" nodes="4,52,30" classInternalId="2"><URL>x</URL></Spec>
-    <Spec title="Lvl 90" treeVersion="1_0" nodes="4,52,30,16,61525"/>
+    <Spec title="Lvl 90" treeVersion="1_0" nodes="4,52,30,16,61525"><Overrides><AttributeOverride strNodes="52" dexNodes="" intNodes="16,30"/></Overrides></Spec>
     <Spec title="Act 3" treeVersion="1_0" nodes="4"/>
   </Tree>
   <Skills activeSkillSet="1">
@@ -446,9 +463,12 @@ mod tests {
         assert_eq!(b.active_spec, 1);
         assert_eq!(b.specs[0].nodes, vec![4, 52, 30]);
         assert_eq!(b.specs.iter().map(|s| s.level).collect::<Vec<_>>(), vec![Some(30), Some(90), None]);
+        assert_eq!(b.specs[1].attrs.iter().map(|(k, v)| (*k, *v)).collect::<Vec<_>>(), vec![(16, 'i'), (30, 'i'), (52, 's')]);
+        assert!(b.specs[0].attrs.is_empty());
         let g = &b.skill_sets[0].groups;
         assert_eq!(g.len(), 1);
         assert!(!g[0].gems[0].support && g[0].gems[1].support);
+        assert_eq!((g[0].gems[0].skill_id.as_str(), g[0].gems[0].gem_id.as_str()), ("IceStrikePlayer", ""));
         let it = &b.items[0];
         assert_eq!((it.name.as_str(), it.base.as_str(), it.item_level, it.quality), ("Atziri's Disdain", "Gold Circlet", Some(81), Some(20)));
         assert_eq!(it.implicits, vec!["+20 to maximum Mana"]);
