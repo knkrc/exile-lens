@@ -5,7 +5,9 @@
   import { fade, slide } from "svelte/transition";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { t, locale } from "$lib/i18n";
-  import { api } from "$lib/api";
+  import { api, type FollowInfo } from "$lib/api";
+  import { listen } from "@tauri-apps/api/event";
+  import { followHint } from "$lib/builds";
   import { loadSettings, settings } from "$lib/stores";
   import { campaign } from "$lib/campaign/store";
   import { zones, zoneIndex, loc, nextZones, levelGap } from "$lib/campaign/route";
@@ -18,7 +20,40 @@
     document.documentElement.style.background = "transparent";
     loadSettings().catch(() => {});
     api.routeGetLayout().then((l) => (collapsed = l.collapsed)).catch(() => {});
+    loadFollow();
+    const un = listen("build-follow", loadFollow);
+    return () => {
+      un.then((f) => f());
+      clearTimeout(remindTimer);
+    };
   });
+
+  // --- Takip edilen build: level atlayınca kısa hatırlatma ---
+  const REMIND_MS = 25_000;
+  let follow = $state<FollowInfo | null>(null);
+  let remind = $state<{ level: number } | null>(null);
+  let lastLevel: number | null = null;
+  let lastName: string | null = null;
+  let remindTimer = 0;
+
+  function loadFollow() {
+    api.followInfo().then((f) => (follow = f)).catch(() => {});
+  }
+
+  $effect(() => {
+    const lvl = $campaign?.charLevel ?? null;
+    const name = $campaign?.charName ?? null;
+    if (lvl == null) return;
+    if (lastLevel != null && lvl > lastLevel && follow && name === lastName) {
+      remind = { level: lvl };
+      clearTimeout(remindTimer);
+      remindTimer = window.setTimeout(() => (remind = null), REMIND_MS);
+    }
+    lastLevel = lvl;
+    lastName = name;
+  });
+
+  const hint = $derived(remind && follow ? followHint(follow.steps, remind.level) : null);
 
   const st = $derived($campaign);
   const idx = $derived(st?.areaId ? (zoneIndex.get(st.areaId) ?? -1) : -1);
@@ -29,7 +64,8 @@
   );
   const upcoming = $derived(from >= 0 ? nextZones(from, 2) : []);
   const gap = $derived(levelGap(st?.charLevel ?? null, st?.areaLevel ?? null));
-  const visible = $derived(!!zone && zone.act <= 6);
+  const inCampaign = $derived(!!zone && zone.act <= 6);
+  const visible = $derived(inCampaign || !!(remind && follow));
 
   /** Pencere boyunu içeriğe uydurur ve başlık çubuğunun yerini bildirir. */
   function report() {
@@ -67,7 +103,37 @@
   const toggleKey = $derived($settings?.hotkeyRouteToggle ?? "Ctrl+Shift+R");
 </script>
 
-{#if visible && zone}
+{#snippet reminder()}
+  {#if remind && follow}
+    <div class="remind" transition:slide={{ duration: 200 }}>
+      <div class="rl" lang="en">{$t("route.followUp", { level: remind.level, name: follow.name })}</div>
+      {#if hint}
+        <div class="rs">
+          {#if hint.step.level != null && hint.step.level < remind.level}
+            {$t("route.followDone")}
+          {:else}
+            {$t("route.followStep", { step: hint.step.title, n: hint.step.added })}
+          {/if}
+        </div>
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
+{#if visible && !inCampaign}
+  <div class="widget" bind:this={widget} in:fade={{ duration: 200 }}>
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="head" bind:this={head} onmousedown={drag} title={$t("route.drag")}>
+      <span class="grip" aria-hidden="true"></span>
+      <span class="act"><Tx text={$t("route.build")} /></span>
+      <span class="spacer"></span>
+      <button class="ib" onclick={() => (remind = null)} title={$t("common.close")}>
+        <Icon name="close" size={13} />
+      </button>
+    </div>
+    {@render reminder()}
+  </div>
+{:else if visible && zone}
   <div class={["widget", { collapsed }]} bind:this={widget} in:fade={{ duration: 200 }}>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="head" bind:this={head} onmousedown={drag} title={$t("route.drag")}>
@@ -112,6 +178,7 @@
         {/key}
       </div>
     {/if}
+    {@render reminder()}
   </div>
 {/if}
 
@@ -156,6 +223,21 @@
     opacity: 0.55;
     background-image: radial-gradient(circle, var(--gold) 1px, transparent 1.3px);
     background-size: 3px 4px;
+  }
+  .remind {
+    padding: 8px 12px 9px;
+    border-top: 1px solid rgba(59, 168, 106, 0.35);
+    background: rgba(59, 168, 106, 0.1);
+  }
+  .rl {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #8fe0b0;
+  }
+  .rs {
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--text);
   }
   .act {
     flex: none;

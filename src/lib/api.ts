@@ -180,6 +180,114 @@ export interface Popularity {
   fetchedAt: number;
 }
 
+// --- Build kütüphanesi (Path of Building) ---
+
+export interface BuildSummary {
+  className: string;
+  ascendancy: string;
+  level: number;
+  mainSkill: string | null;
+  specs: number;
+  items: number;
+  hasNotes: boolean;
+}
+
+export interface BuildEntry {
+  id: string;
+  name: string;
+  source: string;
+  added: number;
+  summary: BuildSummary;
+}
+
+export interface BuildListing {
+  builds: BuildEntry[];
+  follow: string | null;
+}
+
+export interface PobSpec {
+  title: string;
+  treeVersion: string;
+  nodes: number[];
+  level: number | null;
+}
+
+export interface PobGem {
+  name: string;
+  level: number;
+  quality: number;
+  enabled: boolean;
+  support: boolean;
+}
+
+export interface PobSkillGroup {
+  label: string;
+  slot: string;
+  enabled: boolean;
+  gems: PobGem[];
+}
+
+export interface PobItem {
+  id: number;
+  rarity: string;
+  name: string;
+  base: string;
+  itemLevel: number | null;
+  quality: number | null;
+  implicits: string[];
+  mods: string[];
+  corrupted: boolean;
+}
+
+export interface PobBuild {
+  className: string;
+  ascendancy: string;
+  level: number;
+  mainSkill: string | null;
+  stats: [string, number][];
+  specs: PobSpec[];
+  activeSpec: number;
+  skillSets: { title: string; groups: PobSkillGroup[] }[];
+  activeSkillSet: number;
+  items: PobItem[];
+  itemSets: { title: string; slots: [string, number][] }[];
+  activeItemSet: number;
+  notes: string;
+}
+
+export interface FollowStep {
+  title: string;
+  level: number | null;
+  added: number;
+  total: number;
+}
+
+export interface FollowInfo {
+  id: string;
+  name: string;
+  steps: FollowStep[];
+}
+
+export interface TreeNode {
+  id: number;
+  x: number;
+  y: number;
+  /** 0 small, 1 notable, 2 keystone, 3 jewel, 4 attribute, 5 class start, 6 ascendancy start */
+  k: number;
+  name: string;
+  stats?: string[];
+  asc?: string;
+  /** Başlangıç node'unun sınıfları */
+  classes?: string[];
+}
+
+export interface PassiveTree {
+  version: string;
+  nodes: TreeNode[];
+  /** [a, b, arc radius]: 0 = straight; sign = bend direction */
+  edges: [number, number, number][];
+}
+
 export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
@@ -203,7 +311,17 @@ export const api = {
   routeClose: () => invoke<void>("route_close"),
   openMarketItem: (name: string, have: string) => invoke<void>("open_market_item", { name, have }),
   accountListings: (force = false) => invoke<AccountListings>("account_listings", { force }),
-  openGuide: (url: string, external = false) => invoke<void>("open_guide", { url, external }),
+  openGuide: (url: string, external = false, side = false) => invoke<void>("open_guide", { url, external, side }),
+  pobPreview: (code: string) => invoke<BuildSummary>("pob_preview", { code }),
+  clipboardPob: () => invoke<[string, BuildSummary, boolean] | null>("clipboard_pob"),
+  libraryList: () => invoke<BuildListing>("library_list"),
+  libraryAdd: (code: string, name = "", source = "") => invoke<string>("library_add", { code, name, source }),
+  libraryUpdate: (id: string, name: string, source: string) => invoke<void>("library_update", { id, name, source }),
+  libraryDelete: (id: string) => invoke<void>("library_delete", { id }),
+  libraryGet: (id: string) => invoke<PobBuild>("library_get", { id }),
+  libraryFollow: (id: string | null) => invoke<void>("library_follow", { id }),
+  followInfo: () => invoke<FollowInfo | null>("follow_info"),
+  passiveTree: (version?: string) => invoke<PassiveTree>("passive_tree", { version: version ?? null }),
   hasPoesessid: () => invoke<boolean>("has_poesessid"),
   setPoesessid: (value: string | null) => invoke<void>("set_poesessid", { value }),
   gameFocused: () => invoke<boolean>("game_focused"),

@@ -2,6 +2,7 @@
 // devreye girer: Rust komutlarını örnek verilerle taklit eder. Böylece
 // arayüz `npm run dev` + tarayıcı ile hızlıca denenebilir.
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
+import { emit } from "@tauri-apps/api/event";
 
 export function installDevMock() {
   if (!import.meta.env.DEV || "__TAURI_INTERNALS__" in window) return;
@@ -11,8 +12,36 @@ export function installDevMock() {
       ? "route"
       : "main";
   mockWindows(label, "main", "overlay", "route");
-  mockIPC((cmd) => {
+  // ?levelup: 1,5 sn sonra karakter level atlamış gibi "campaign" olayı gönderir
+  if (new URLSearchParams(location.search).has("levelup")) {
+    setTimeout(() => emit("campaign", { ...mockCampaign(), charLevel: 31 }), 1500);
+  }
+  mockIPC((cmd, args) => {
+    const a = (args ?? {}) as Record<string, unknown>;
     switch (cmd) {
+      case "passive_tree":
+        return mockTree();
+      case "library_list":
+        return mockLib.list();
+      case "library_get":
+        return mockLib.get(String(a.id));
+      case "library_follow":
+        mockLib.follow = (a.id as string | null) ?? null;
+        return null;
+      case "library_update": {
+        const e = mockLib.entries.find((x) => x.id === a.id);
+        if (e) Object.assign(e, { name: a.name || e.name, source: a.source ?? "" });
+        return null;
+      }
+      case "library_delete":
+        mockLib.entries = mockLib.entries.filter((x) => x.id !== a.id);
+        return null;
+      case "follow_info":
+        return mockLib.followInfo();
+      case "clipboard_pob":
+        return null;
+      case "pob_preview":
+        throw "not-a-code";
       case "get_settings":
         return {
           language: "tr",
@@ -27,18 +56,7 @@ export function installDevMock() {
           hotkeyRouteToggle: "Ctrl+Shift+R",
         };
       case "campaign_state":
-        return {
-          logFound: true,
-          logPath: "C:\\…\\Client.txt",
-          // ?zone=G3_4 ile başka bir zone denenebilir
-          areaId: new URLSearchParams(location.search).get("zone") ?? "G1_4",
-          areaName: "The Grelwood",
-          areaLevel: 4,
-          charName: "Mock",
-          charClass: "Mercenary",
-          charLevel: 6,
-          furthestId: "G1_4",
-        };
+        return mockCampaign();
       case "build_popularity":
         return {
           fetchedAt: Math.floor(Date.now() / 1000) - 300,
@@ -78,12 +96,10 @@ export function installDevMock() {
       case "has_poesessid":
       case "game_focused":
         return false;
-      case "plugin:event|listen":
-        return 1;
       default:
         return null;
     }
-  });
+  }, { shouldMockEvents: true });
 }
 
 /** Tarayıcı önizlemesi için uydurma karakter verisi (gerçek bir hesaba ait değil). */
@@ -139,5 +155,189 @@ function mockCharStats() {
         maps,
       },
     ],
+  };
+}
+
+// --- Build kütüphanesi: gerçek passive tree verisi (PoB, MIT) + uydurma build ---
+
+const TREE_URL =
+  "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/dev/src/TreeData/1_0/tree.json";
+
+interface MockTree {
+  version: string;
+  nodes: { id: number; x: number; y: number; k: number; name: string; stats?: string[]; asc?: string; classes?: string[] }[];
+  edges: [number, number, number][];
+}
+
+let treeP: Promise<MockTree> | null = null;
+
+/** Rust'taki passive_tree::process ile aynı dönüşüm (yalnızca geliştirme) */
+function mockTree(): Promise<MockTree> {
+  treeP ??= fetch(TREE_URL)
+    .then((r) => r.json())
+    .then((raw) => {
+      const C = raw.constants;
+      const nodes: MockTree["nodes"] = [];
+      const conns: [number, number, number][] = [];
+      for (const [key, n] of Object.entries<any>(raw.nodes)) {
+        const id = Number(key);
+        if (!Number.isFinite(id) || n.isOnlyImage || n.group == null || n.orbit == null) continue;
+        const g = raw.groups[n.group - 1];
+        if (!g) continue;
+        const r = C.orbitRadii[n.orbit] ?? 0;
+        const ang = C.orbitAnglesByOrbit[n.orbit]?.[n.orbitIndex] ?? 0;
+        const k = n.classesStart ? 5 : n.isAscendancyStart ? 6 : n.isKeystone ? 2 : n.isNotable ? 1 : n.isJewelSocket ? 3 : n.isAttribute ? 4 : 0;
+        nodes.push({ id, x: g.x + r * Math.sin(ang), y: g.y - r * Math.cos(ang), k, name: n.name ?? "", stats: n.stats, asc: n.ascendancyName, classes: n.classesStart });
+        for (const c of n.connections ?? []) conns.push([id, c.id, c.orbit ?? 0]);
+      }
+      const by = new Map(nodes.map((n) => [n.id, n]));
+      const seen = new Set<string>();
+      const edges: [number, number, number][] = [];
+      for (const [x, y, orbit] of conns) {
+        const na = by.get(x), nb = by.get(y);
+        if (!na || !nb || na.asc !== nb.asc || Math.abs(orbit) >= 2147483647) continue;
+        if (na.k === 5 && nb.k === 6) continue;
+        const key = `${Math.min(x, y)}-${Math.max(x, y)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const r = (C.orbitRadii[Math.abs(orbit)] ?? 0) * Math.sign(orbit);
+        edges.push(x < y ? [x, y, r] : [y, x, -r]);
+      }
+      return { version: "1_0", nodes, edges };
+    });
+  return treeP;
+}
+
+/** Başlangıçtan genişleyerek bağlı bir node kümesi üretir */
+function grow(tree: MockTree, start: number, count: number, asc?: string): number[] {
+  const adj = new Map<number, number[]>();
+  for (const [a, b] of tree.edges) {
+    (adj.get(a) ?? adj.set(a, []).get(a)!).push(b);
+    (adj.get(b) ?? adj.set(b, []).get(b)!).push(a);
+  }
+  const kind = new Map(tree.nodes.map((n) => [n.id, n]));
+  const out: number[] = [];
+  const seen = new Set([start]);
+  const queue = [start];
+  while (queue.length && out.length < count) {
+    const cur = queue.shift()!;
+    for (const nb of adj.get(cur) ?? []) {
+      const n = kind.get(nb);
+      if (seen.has(nb) || !n || n.asc !== asc || n.k === 5) continue;
+      seen.add(nb);
+      out.push(nb);
+      queue.push(nb);
+      if (out.length >= count) break;
+    }
+  }
+  return out;
+}
+
+const mockLib = {
+  follow: "m1" as string | null,
+  entries: [
+    {
+      id: "m1",
+      name: "Mock Infernalist",
+      source: "https://maxroll.gg/poe2/build-guides/example",
+      added: Math.floor(Date.now() / 1000) - 86400 * 2,
+      summary: { className: "Witch", ascendancy: "Infernalist", level: 90, mainSkill: "Fireball", specs: 3, items: 4, hasNotes: true },
+    },
+    {
+      id: "m2",
+      name: "Mock Stormweaver",
+      source: "",
+      added: Math.floor(Date.now() / 1000) - 86400 * 9,
+      summary: { className: "Sorceress", ascendancy: "Stormweaver", level: 68, mainSkill: "Spark", specs: 1, items: 0, hasNotes: false },
+    },
+  ],
+  list() {
+    return { builds: this.entries, follow: this.follow };
+  },
+  async get(id: string) {
+    const e = this.entries.find((x) => x.id === id)!;
+    const tree = await mockTree();
+    const cls = e.summary.className;
+    const start = tree.nodes.find((n) => n.k === 5 && n.classes?.includes(cls))!.id;
+    const ascStart = tree.nodes.find((n) => n.k === 6 && n.asc === e.summary.ascendancy)?.id;
+    const all = grow(tree, start, 115);
+    const asc = ascStart ? grow(tree, ascStart, 8, e.summary.ascendancy) : [];
+    const sizes = e.summary.specs === 3 ? [30, 70, 115] : [115];
+    const titles = e.summary.specs === 3 ? ["Level 1-30", "Level 31-65", "Level 66-90"] : ["Endgame"];
+    return {
+      className: cls,
+      ascendancy: e.summary.ascendancy,
+      level: e.summary.level,
+      mainSkill: e.summary.mainSkill,
+      stats: [["Life", 2410], ["EnergyShield", 3120], ["Mana", 1450], ["Spirit", 140], ["CombinedDPS", 384000]],
+      specs: sizes.map((n, i) => ({
+        title: titles[i],
+        treeVersion: "1_0",
+        nodes: [...all.slice(0, n), ...asc.slice(0, i === sizes.length - 1 ? 8 : i * 3)],
+        level: e.summary.specs === 3 ? [30, 65, 90][i] : null,
+      })),
+      activeSpec: sizes.length - 1,
+      skillSets: [
+        {
+          title: "Endgame",
+          groups: [
+            { label: "Main", slot: "Weapon 1", enabled: true, gems: [
+              { name: "Fireball", level: 20, quality: 20, enabled: true, support: false },
+              { name: "Fire Penetration", level: 1, quality: 0, enabled: true, support: true },
+              { name: "Scattershot", level: 1, quality: 0, enabled: true, support: true },
+            ] },
+            { label: "", slot: "Body Armour", enabled: true, gems: [
+              { name: "Flame Wall", level: 18, quality: 0, enabled: true, support: false },
+              { name: "Persistence", level: 1, quality: 0, enabled: false, support: true },
+            ] },
+          ],
+        },
+      ],
+      activeSkillSet: 0,
+      items: e.summary.items
+        ? [
+            { id: 1, rarity: "RARE", name: "Mock Gaze", base: "Twig Circlet", itemLevel: 80, quality: 20, implicits: [], mods: ["+92 to maximum Energy Shield", "+38% to Fire Resistance", "+24 to Intelligence"], corrupted: false },
+            { id: 2, rarity: "UNIQUE", name: "Mock Unique", base: "Silk Robe", itemLevel: 78, quality: 0, implicits: [], mods: ["+120 to maximum Life", "20% increased Spirit"], corrupted: true },
+            { id: 3, rarity: "MAGIC", name: "", base: "Sapphire Ring of the Mage", itemLevel: 70, quality: null, implicits: ["+8% to Cold Resistance"], mods: ["+21 to Intelligence"], corrupted: false },
+            { id: 4, rarity: "RARE", name: "Mock Grip", base: "Attuned Wand", itemLevel: 81, quality: 0, implicits: ["Grants Skill: Level 1 Mana Drain"], mods: ["Gain 30% of Damage as Extra Fire Damage", "+3 to Level of all Fire Spell Skills"], corrupted: false },
+          ]
+        : [],
+      itemSets: e.summary.items ? [{ title: "Endgame", slots: [["Helmet", 1], ["Body Armour", 2], ["Ring 1", 3], ["Weapon 1", 4]] }] : [],
+      activeItemSet: 0,
+      notes: e.summary.hasNotes
+        ? "^7Örnek notlar (uydurma).\n^xE05030Leveling:^7 Fireball ile başla, act 2'de Flame Wall ekle.\n^8Gri satır."
+        : "",
+    };
+  },
+  async followInfo() {
+    const e = this.entries.find((x) => x.id === this.follow);
+    if (!e) return null;
+    const b = await this.get(e.id);
+    let prev = new Set<number>();
+    return {
+      id: e.id,
+      name: e.name,
+      steps: b.specs.map((s) => {
+        const cur = new Set(s.nodes);
+        const added = s.nodes.filter((n) => !prev.has(n)).length;
+        prev = cur;
+        return { title: s.title, level: s.level, added, total: s.nodes.length };
+      }),
+    };
+  },
+};
+
+function mockCampaign() {
+  return {
+    logFound: true,
+    logPath: "C:\\…\\Client.txt",
+    // ?zone=G3_4 ile başka bir zone denenebilir
+    areaId: new URLSearchParams(location.search).get("zone") ?? "G1_4",
+    areaName: "The Grelwood",
+    areaLevel: 4,
+    charName: "Mock",
+    charClass: "Mercenary",
+    charLevel: 6,
+    furthestId: "G1_4",
   };
 }

@@ -21,6 +21,7 @@ const GUIDE_HOSTS: &[&str] = &[
     "poe.ninja",
     "mobalytics.gg",
     "maxroll.gg",
+    "pobb.in",
     "www.pathofexile.com",
 ];
 
@@ -128,6 +129,11 @@ impl Builds {
     }
 }
 
+/// Rehber penceresinde açılabilen bir adres mi?
+pub fn is_guide_url(s: &str) -> bool {
+    s.parse::<Url>().is_ok_and(|u| allowed(&u))
+}
+
 fn allowed(url: &Url) -> bool {
     url.scheme() == "https"
         && url
@@ -138,7 +144,8 @@ fn allowed(url: &Url) -> bool {
 /// Rehber sayfasını uygulama içi pencerede (ya da varsayılan tarayıcıda) açar.
 /// Pencere uzak siteyi gösterir ve hiçbir Tauri komutuna erişimi yoktur
 /// (capabilities'te listelenmiyor).
-pub fn open_guide(app: &AppHandle, url: &str, external: bool) -> Result<(), String> {
+/// `side`: pencere ana pencerenin sağına, aynı yükseklikte yerleşir (yan panel).
+pub fn open_guide(app: &AppHandle, url: &str, external: bool, side: bool) -> Result<(), String> {
     let url: Url = url.parse().map_err(|_| "invalid-url".to_string())?;
     if !allowed(&url) {
         return Err("invalid-url".into());
@@ -150,21 +157,48 @@ pub fn open_guide(app: &AppHandle, url: &str, external: bool) -> Result<(), Stri
             .open_url(url.as_str(), None::<&str>)
             .map_err(|e| e.to_string());
     }
-    if let Some(win) = app.get_webview_window(GUIDE_LABEL) {
-        win.navigate(url).map_err(|e| e.to_string())?;
-        let _ = win.unminimize();
-        let _ = win.show();
-        let _ = win.set_focus();
-        return Ok(());
+    let win = match app.get_webview_window(GUIDE_LABEL) {
+        Some(win) => {
+            win.navigate(url).map_err(|e| e.to_string())?;
+            let _ = win.unminimize();
+            let _ = win.show();
+            win
+        }
+        None => WebviewWindowBuilder::new(app, GUIDE_LABEL, WebviewUrl::External(url))
+            .title("Exile Lens · Guide")
+            .inner_size(1240.0, 820.0)
+            .min_inner_size(520.0, 480.0)
+            .background_color(tauri::window::Color(10, 9, 8, 255))
+            .build()
+            .map_err(|e| e.to_string())?,
+    };
+    if side {
+        dock_right(app, &win);
     }
-    WebviewWindowBuilder::new(app, GUIDE_LABEL, WebviewUrl::External(url))
-        .title("Exile Lens · Rehber")
-        .inner_size(1240.0, 820.0)
-        .min_inner_size(720.0, 480.0)
-        .background_color(tauri::window::Color(10, 9, 8, 255))
-        .build()
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+    let _ = win.set_focus();
+    Ok(())
+}
+
+/// Rehber penceresini ana pencerenin sağına yerleştirir; ekrana sığmazsa
+/// ana pencerenin sağ yarısının üstüne biner.
+fn dock_right(app: &AppHandle, win: &tauri::WebviewWindow) {
+    use tauri::{PhysicalPosition, PhysicalSize};
+    let Some(main) = app.get_webview_window("main") else { return };
+    let (Ok(pos), Ok(size)) = (main.outer_position(), main.outer_size()) else { return };
+    let Ok(Some(mon)) = main.current_monitor() else { return };
+    let (mp, ms) = (mon.position(), mon.size());
+    let right_edge = mp.x + ms.width as i32;
+    let scale = mon.scale_factor();
+    let want = (760.0 * scale) as i32;
+    let space = right_edge - (pos.x + size.width as i32);
+    let (x, w) = if space >= (520.0 * scale) as i32 {
+        (pos.x + size.width as i32, want.min(space))
+    } else {
+        let w = want.min(size.width as i32 / 2).max((520.0 * scale) as i32);
+        (pos.x + size.width as i32 - w, w)
+    };
+    let _ = win.set_size(PhysicalSize::new(w as u32, size.height));
+    let _ = win.set_position(PhysicalPosition::new(x, pos.y));
 }
 
 #[cfg(test)]

@@ -1,3 +1,4 @@
+mod build_library;
 mod builds;
 mod campaign;
 mod charlog;
@@ -8,6 +9,8 @@ mod market;
 mod route_widget;
 mod ninja;
 mod overlay;
+mod passive_tree;
+mod pob;
 mod secrets;
 mod settings;
 mod trade;
@@ -97,7 +100,7 @@ async fn open_market_item(
 ) -> CmdResult<()> {
     let league = trade.resolve_league(&settings.get().league).await;
     let url = trade.market_link(&league, &name, &have).await?;
-    builds::open_guide(&app, &url, true)
+    builds::open_guide(&app, &url, true, false)
 }
 
 #[tauri::command]
@@ -111,8 +114,82 @@ async fn build_popularity(
 
 // async olmalı: Windows'ta senkron komutta pencere oluşturmak WebView2'yi kilitler.
 #[tauri::command]
-async fn open_guide(app: AppHandle, url: String, external: Option<bool>) -> CmdResult<()> {
-    builds::open_guide(&app, &url, external.unwrap_or(false))
+async fn open_guide(app: AppHandle, url: String, external: Option<bool>, side: Option<bool>) -> CmdResult<()> {
+    builds::open_guide(&app, &url, external.unwrap_or(false), side.unwrap_or(false))
+}
+
+// --- Build kütüphanesi (PoB) ---
+
+#[tauri::command]
+fn pob_preview(code: String) -> CmdResult<build_library::Summary> {
+    pob::parse_code(&code).map(|b| build_library::Summary::of(&b)).map_err(|e| e.to_string())
+}
+
+/// Panoda bir PoB kodu varsa (kod, özet, kütüphanede var mı). Metin olmayan
+/// pano ve kod olmayan metin sessizce `None`.
+#[tauri::command]
+async fn clipboard_pob(app: AppHandle) -> Option<(String, build_library::Summary, bool)> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let text = arboard::Clipboard::new().ok()?.get_text().ok()?;
+        let text = text.trim();
+        if text.len() < 100 || text.len() > 4_000_000 || text.contains(' ') {
+            return None;
+        }
+        let b = pob::parse_code(text).ok()?;
+        let known = app.state::<build_library::Library>().contains(text);
+        Some((text.to_string(), build_library::Summary::of(&b), known))
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+#[tauri::command]
+fn library_list(lib: State<build_library::Library>) -> build_library::Listing {
+    lib.list()
+}
+
+#[tauri::command]
+fn library_add(app: AppHandle, lib: State<build_library::Library>, code: String, name: Option<String>, source: Option<String>) -> CmdResult<String> {
+    let id = lib.add(&code, name.as_deref().unwrap_or(""), source.as_deref().unwrap_or(""))?;
+    build_library::notify(&app);
+    Ok(id)
+}
+
+#[tauri::command]
+fn library_update(app: AppHandle, lib: State<build_library::Library>, id: String, name: String, source: String) -> CmdResult<()> {
+    lib.update(&id, &name, &source)?;
+    build_library::notify(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn library_delete(app: AppHandle, lib: State<build_library::Library>, id: String) -> CmdResult<()> {
+    lib.delete(&id)?;
+    build_library::notify(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn library_get(lib: State<build_library::Library>, id: String) -> CmdResult<pob::Build> {
+    lib.get(&id)
+}
+
+#[tauri::command]
+fn library_follow(app: AppHandle, lib: State<build_library::Library>, id: Option<String>) -> CmdResult<()> {
+    lib.set_follow(id)?;
+    build_library::notify(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn follow_info(lib: State<build_library::Library>) -> Option<build_library::FollowInfo> {
+    lib.follow_info()
+}
+
+#[tauri::command]
+async fn passive_tree(app: AppHandle, version: Option<String>) -> CmdResult<Arc<passive_tree::PassiveTree>> {
+    passive_tree::get(&app, version.as_deref().unwrap_or(passive_tree::DEFAULT_VERSION)).await
 }
 
 #[tauri::command]
@@ -223,6 +300,8 @@ pub fn run() {
             app.manage(campaign::CampaignTracker::new());
             app.manage(Arc::new(charlog::CharLogState::default()));
             app.manage(Arc::new(route_widget::RouteState::load(&handle)));
+            app.manage(build_library::Library::load(&handle));
+            app.manage(passive_tree::TreeCache::default());
             overlay::setup_route_widget(&handle);
             route_widget::spawn_hit_watcher(handle.clone());
             campaign::spawn_watcher(handle.clone());
@@ -260,6 +339,16 @@ pub fn run() {
             route_widget::route_set_collapsed,
             route_widget::route_close,
             open_guide,
+            pob_preview,
+            clipboard_pob,
+            library_list,
+            library_add,
+            library_update,
+            library_delete,
+            library_get,
+            library_follow,
+            follow_info,
+            passive_tree,
             game_focused,
             has_poesessid,
             set_poesessid,

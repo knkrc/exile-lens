@@ -19,6 +19,8 @@ Rust ([Tauri 2](https://tauri.app)) arka uç + Svelte 5 arayüz.
 | Stash'in tamamı (PoE2 için GGG'nin stash API'si yok) | ⏸️ |
 | Kampanya rotası: Client.txt'den bölge takibi, 6 act + endgame rehberi, oyun üstü widget (Ctrl+Shift+R) | ✅ |
 | Popüler buildler: poe.ninja ascendancy popülerliği (lig bazında, trendli) + uygulama içi rehber penceresi (poe.ninja, Mobalytics, Maxroll) | ✅ |
+| Build'lerim: Path of Building kodunu içe aktar (panodan otomatik fark eder); passive tree adımları (yakınlaştırılabilir, adımlar arası fark), gem'ler, item'lar, yazarın notları; guide yan pencerede | ✅ |
+| Build takibi: karakter level'ına göre hedef tree adımı, level atlayınca oyun üstü widget'ta hatırlatma | ✅ |
 
 ## Kullanım
 
@@ -68,6 +70,9 @@ src-tauri/src/
   item.rs                 Kopyalanan item metni çözümleyici
   trade/                  Trade API istemcisi, stat eşleştirme, istek sınırlayıcı
   ninja.rs                poe.ninja currency kurları
+  pob.rs                  Path of Building kodu çözücü (base64 + zlib + XML)
+  build_library.rs        İçe aktarılan build'lerin yerel kütüphanesi ve takip
+  passive_tree.rs         PoE2 passive tree verisi (indirme, konum hesabı, önbellek)
   hotkeys.rs, game.rs     Global kısayollar, oyun penceresi tespiti, Ctrl+Alt+C
   overlay.rs              Overlay penceresi konumlandırma
   secrets.rs              Windows Credential Manager
@@ -76,3 +81,5 @@ src-tauri/src/
 ## Lisans
 
 [MIT](LICENSE)
+
+Passive tree verisi [Path of Building Community (PoE2)](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) projesinden (MIT) ilk açılışta indirilir ve yerelde önbelleğe alınır.
