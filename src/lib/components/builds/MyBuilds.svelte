@@ -3,6 +3,7 @@
   import { fly, fade, slide } from "svelte/transition";
   import Icon from "$lib/components/Icon.svelte";
   import Tx from "$lib/components/Tx.svelte";
+  import BuildCard from "./BuildCard.svelte";
   import BuildDetail from "./BuildDetail.svelte";
   import { t, locale } from "$lib/i18n";
   import { openBuildId } from "$lib/stores";
@@ -102,7 +103,7 @@
   }
 
   const describe = (s: BuildSummary) =>
-    [s.ascendancy || s.className, s.level > 1 && `Level ${s.level}`, s.mainSkill].filter(Boolean).join(" · ");
+    [s.ascendancy || s.className, s.title, s.level > 1 && `Level ${s.level}`].filter(Boolean).join(" · ");
 
   const openEntry = $derived(list?.builds.find((b) => b.id === openId) ?? null);
   const dateFmt = $derived(new Intl.DateTimeFormat($locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium" }));
@@ -152,7 +153,7 @@
         <div class="row">
           <label>
             <span class="label">{$t("mybuilds.name")}</span>
-            <input bind:value={name} maxlength="80" placeholder={preview ? describe(preview) : ""} />
+            <input bind:value={name} maxlength="80" placeholder={preview ? preview.title || preview.ascendancy || preview.className : ""} />
           </label>
           <label>
             <span class="label"><Tx text={$t("mybuilds.source")} /></span>
@@ -196,22 +197,31 @@
     {:else if list}
       <div class="grid">
         {#each list.builds as b, i (b.id)}
-          <button class="card ornate entry" onclick={() => (openId = b.id)} in:fly={{ y: 8, duration: 240, delay: i * 30 }}>
-            <div class="eh">
-              <span class="en" lang="en">{b.name}</span>
-              {#if list.follow === b.id}<span class="badge">{$t("mybuilds.following")}</span>{/if}
-            </div>
-            <span class="ed" lang="en">{describe(b.summary)}</span>
-            <span class="meta">
-              <span>{$t("mybuilds.steps", { n: b.summary.specs })}</span>
-              {#if b.summary.items}<span>{$t("mybuilds.itemsN", { n: b.summary.items })}</span>{/if}
-              {#if b.summary.hasNotes}<span>{$t("mybuilds.hasNotes")}</span>{/if}
-              <span class="faint">{dateFmt.format(new Date(b.added * 1000))}</span>
-            </span>
-            {#if b.source}
-              <span class="src faint">{new URL(b.source).hostname.replace(/^www\./, "")}</span>
-            {/if}
-          </button>
+          <BuildCard
+            className={b.summary.className}
+            ascendancy={b.summary.ascendancy}
+            name={b.name}
+            tagline={b.name === b.summary.title ? b.summary.tagline : ""}
+            level={b.summary.level}
+            skills={b.summary.skills}
+            index={i}
+            onclick={() => (openId = b.id)}
+          >
+            {#snippet badge()}
+              {#if list?.follow === b.id}<span class="badge">{$t("mybuilds.following")}</span>{/if}
+            {/snippet}
+            {#snippet footer()}
+              <span class="meta">
+                <span>{$t("mybuilds.steps", { n: b.summary.specs })}</span>
+                {#if b.summary.items}<span>{$t("mybuilds.itemsN", { n: b.summary.items })}</span>{/if}
+                {#if b.summary.hasNotes}<span>{$t("mybuilds.hasNotes")}</span>{/if}
+                <span class="faint">{dateFmt.format(new Date(b.added * 1000))}</span>
+                {#if b.source}
+                  <span class="faint">{new URL(b.source).hostname.replace(/^www\./, "")}</span>
+                {/if}
+              </span>
+            {/snippet}
+          </BuildCard>
         {/each}
       </div>
     {/if}
@@ -325,43 +335,6 @@
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     gap: 12px;
   }
-  .entry {
-    padding: 14px 16px;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-    text-align: left;
-    cursor: pointer;
-    color: inherit;
-    font: inherit;
-    transition:
-      transform 200ms var(--ease-out),
-      border-color 200ms ease,
-      box-shadow 200ms ease;
-  }
-  .entry:hover {
-    transform: translateY(-2px);
-    border-color: var(--gold-dim);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-  }
-  .eh {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-  }
-  .en {
-    flex: 1;
-    min-width: 0;
-    font-family: var(--font-display);
-    font-weight: 700;
-    color: var(--gold-bright);
-    font-size: 15px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
   .badge {
     flex: none;
     font-size: 10px;
@@ -373,18 +346,11 @@
     background: #3ba86a;
     color: #08130c;
   }
-  .ed {
-    color: var(--text);
-    font-size: 13px;
-  }
   .meta {
     display: flex;
     gap: 10px;
     flex-wrap: wrap;
     font-size: 12px;
     color: var(--text-dim);
-  }
-  .src {
-    font-size: 11.5px;
   }
 </style>

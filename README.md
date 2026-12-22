@@ -76,6 +76,7 @@ src-tauri/src/
   build_library.rs        İçe aktarılan build'lerin yerel kütüphanesi ve takip
   build_file.rs           Oyunun resmi `.build` dosyasını PoB biçimine çevirir
   discover.rs             Keşfet listesi ve paylaşım bağlantıları (pob.codes, poe2db.tw)
+  build_name.rs           Build'in adı (yazarın notları, guide sayfası) ve öne çıkan skill'leri
   passive_tree.rs         PoE2 passive tree verisi (indirme, konum hesabı, önbellek)
   tree_art.rs             Ağaç ve gem görselleri (DDS çözme, atlas, art:// protokolü)
   hotkeys.rs, game.rs     Global kısayollar, oyun penceresi tespiti, Ctrl+Alt+C

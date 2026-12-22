@@ -1,9 +1,10 @@
 //! Keşfet: oyuncuların herkese açık paylaştığı gerçek build'ler.
 //!
 //! Kaynak pob.codes: siteden "trend" ve saatlik "rastgele" listeleri alınır
-//! (sunucu 15 dk önbellek öneriyor, daha sık sorulmaz); build'in kodu yalnız
-//! kullanıcı açınca, Path of Building'in de kullandığı `/raw` adresinden iner.
-//! Görülen build'ler yerelde birikir. poe2db.tw bağlantıları sitenin üçüncü
+//! (sunucu 15 dk önbellek öneriyor, daha sık sorulmaz). Listede yalnız skill ve
+//! ascendancy var; yazarın verdiği ad build'in içinde. Bu yüzden listelenen her
+//! build'in kodu, Path of Building'in de kullandığı `/raw` adresinden bir kez,
+//! teker teker ve aralıklı iner, diskte kalır. Görülen build'ler yerelde birikir. poe2db.tw bağlantıları sitenin üçüncü
 //! taraf uygulamalar için belgelediği `/pob/:id/raw` ile çözülür.
 
 use crate::pob::{self, Build};
@@ -35,6 +36,23 @@ pub struct Found {
     pub hot: Option<usize>,
     /// Listede son görüldüğü zaman (Unix saniye)
     pub seen: u64,
+    /// Build'in içinden: yazarın verdiği ad, alt başlık, öne çıkan skill'ler
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub tagline: String,
+    #[serde(default)]
+    pub skills: Vec<String>,
+    /// Kod okundu (ad bulunmasa da yeniden denenmez)
+    #[serde(default)]
+    pub read: bool,
+}
+
+impl Found {
+    fn read_from(&mut self, b: &Build) {
+        (self.name, self.tagline) = crate::build_name::authored(b);
+        self.skills = crate::build_name::key_skills(b);
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Default)]
@@ -50,6 +68,7 @@ pub struct Listing {
 #[derive(Default)]
 pub struct Discover {
     cache: Mutex<Option<Listing>>,
+    reading: std::sync::atomic::AtomicBool,
 }
 
 #[derive(Deserialize)]
@@ -120,6 +139,10 @@ fn parse_list(json: &str, hot: bool, seen: u64) -> Result<Vec<Found>, String> {
             dps: s.dps,
             hot: hot.then_some(n),
             seen,
+            name: String::new(),
+            tagline: String::new(),
+            skills: vec![],
+            read: false,
         })
         .collect())
 }
@@ -128,9 +151,13 @@ fn parse_list(json: &str, hot: bool, seen: u64) -> Result<Vec<Found>, String> {
 /// son görülenler. Trend'den düşen eski build'ler listede kalır.
 fn merge(old: Vec<Found>, new: Vec<Found>) -> Vec<Found> {
     let mut out: Vec<Found> = vec![];
-    for f in new {
+    for mut f in new {
         // Aynı build iki listede de olabilir; trend bilgisi korunur
         if !out.iter().any(|o| o.id == f.id) {
+            // Daha önce okunan ad ve skill'ler kaybolmasın
+            if let Some(o) = old.iter().find(|o| o.id == f.id && o.read) {
+                (f.name, f.tagline, f.skills, f.read) = (o.name.clone(), o.tagline.clone(), o.skills.clone(), true);
+            }
             out.push(f);
         }
     }
@@ -216,8 +243,62 @@ impl Discover {
         Ok(code)
     }
 
+    /// Adı henüz okunmamış build'leri arka planda tek tek okur; her biri
+    /// "discover-build" olayıyla arayüze gider. Ağ hatasında o tur biter.
+    pub async fn read_names(&self, app: &AppHandle, http: &reqwest::Client) {
+        use std::sync::atomic::Ordering;
+        use tauri::Emitter;
+        if self.reading.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let ids: Vec<String> = match self.cache.lock().await.as_ref() {
+            Some(l) => l.builds.iter().filter(|b| !b.read).map(|b| b.id.clone()).collect(),
+            None => vec![],
+        };
+        for id in &ids {
+            let cached = dir(app).join(format!("{id}.txt")).is_file();
+            let build = match self.get(app, http, id).await {
+                Err(e) if e.starts_with("network") || e.starts_with("http") => {
+                    log::warn!("build adı okunamadı ({id}): {e}");
+                    break;
+                }
+                r => r.ok(),
+            };
+            let mut slot = self.cache.lock().await;
+            if let Some(f) = slot.as_mut().and_then(|l| l.builds.iter_mut().find(|b| &b.id == id)) {
+                if let Some(b) = &build {
+                    f.read_from(b);
+                }
+                f.read = true;
+                let _ = app.emit("discover-build", &*f);
+            }
+            drop(slot);
+            if !cached {
+                tokio::time::sleep(Duration::from_secs(1)).await;
+            }
+        }
+        if !ids.is_empty() {
+            if let Some(l) = self.cache.lock().await.as_ref() {
+                let _ = std::fs::write(dir(app).join("list.json"), serde_json::to_vec(l).unwrap_or_default());
+                prune(&dir(app), &l.builds);
+            }
+        }
+        self.reading.store(false, Ordering::SeqCst);
+    }
+
     pub async fn get(&self, app: &AppHandle, http: &reqwest::Client, id: &str) -> Result<Build, String> {
         pob::parse_code(&self.code(app, http, id).await?).map_err(|e| e.to_string())
+    }
+}
+
+/// Listeden düşen build'lerin önbellekteki kodlarını siler
+fn prune(dir: &std::path::Path, keep: &[Found]) {
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let p = e.path();
+        let id = p.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+        if p.extension().is_some_and(|x| x == "txt") && !keep.iter().any(|b| b.id == id) {
+            let _ = std::fs::remove_file(&p);
+        }
     }
 }
 
@@ -275,12 +356,15 @@ mod tests {
                 .collect();
             format!(r#"{{"items":[{}]}}"#, items.join(","))
         };
-        let old = parse_list(&j(&["aaaa", "bbbb"]), true, 10).unwrap();
+        let mut old = parse_list(&j(&["aaaa", "bbbb"]), true, 10).unwrap();
+        (old[1].name, old[1].read) = ("Ad".into(), true);
         let mut new = parse_list(&j(&["cccc", "bbbb"]), true, 20).unwrap();
         new.extend(parse_list(&j(&["dddd", "cccc"]), false, 20).unwrap());
         let m = merge(old, new);
         let ids: Vec<_> = m.iter().map(|f| (f.id.as_str(), f.hot)).collect();
         assert_eq!(ids, vec![("cccc", Some(0)), ("bbbb", Some(1)), ("dddd", None), ("aaaa", None)]);
+        assert!(m[1].read && m[1].name == "Ad", "okunan ad yenilemede korunur");
+        assert!(!m[0].read);
     }
 
     #[test]

@@ -170,6 +170,11 @@ export interface BuildSummary {
   specs: number;
   items: number;
   hasNotes: boolean;
+  /** Yazarın verdiği ad ve alt başlık; yoksa boş */
+  title: string;
+  tagline: string;
+  /** Öne çıkan skill'ler */
+  skills: string[];
 }
 
 export interface BuildEntry {
@@ -199,6 +204,11 @@ export interface FoundBuild {
   dps: string;
   hot: number | null;
   seen: number;
+  /** Yazarın verdiği ad (arka planda okunur); yoksa boş */
+  name: string;
+  tagline: string;
+  skills: string[];
+  read: boolean;
 }
 
 export interface FoundListing {
@@ -384,6 +394,7 @@ export const api = {
   followInfo: () => invoke<FollowInfo | null>("follow_info"),
   passiveTree: (version?: string) => invoke<PassiveTree>("passive_tree", { version: version ?? null }),
   treeArt: (version?: string) => invoke<TreeArt>("tree_art", { version: version ?? null }),
+  ascPortrait: (name: string) => invoke<string>("asc_portrait", { name }),
   treeCenter: (version: string, name: string) => invoke<string>("tree_center", { version, name }),
   gemArt: (gems: { skillId: string; gemId: string; name: string }[]) => invoke<(GemArt | null)[]>("gem_art", { gems }),
   hasPoesessid: () => invoke<boolean>("has_poesessid"),

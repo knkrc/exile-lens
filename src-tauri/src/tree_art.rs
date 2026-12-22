@@ -316,6 +316,10 @@ async fn download_all(
 ) -> Result<ArtManifest, String> {
     let progress = Arc::new(progress);
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    // Önceki biçimden kalan portreler başka katmandan üretilmiş olabilir
+    for d in ["center", "portrait"] {
+        let _ = std::fs::remove_dir_all(dir.join(d));
+    }
     let http = client(300)?;
     let raw: RawArt = serde_json::from_slice(&fetch(&http, &format!("{SOURCE}/{v}/tree.json")).await?)
         .map_err(|e| format!("tree.json: {e}"))?;
@@ -433,6 +437,39 @@ pub async fn center(app: &AppHandle, version: &str, name: &str) -> Result<String
         .map_err(|e| e.to_string())??;
     }
     Ok(format!("{}/{rel}", m.version))
+}
+
+/// Ascendancy (ya da class) portresinin küçük hali; kart ve başlıklarda kullanılır.
+/// Asıl görsel 1500 px: onlarcasını olduğu gibi göstermek yüzlerce MB tutar.
+pub async fn portrait(app: &AppHandle, name: &str) -> Result<String, String> {
+    let m = prepare(app, crate::passive_tree::DEFAULT_VERSION).await?;
+    let key = format!("Classes{name}");
+    let key = m
+        .centers
+        .keys()
+        .find(|k| k.eq_ignore_ascii_case(&key) || k.replace(' ', "").eq_ignore_ascii_case(&key.replace(' ', "")))
+        .ok_or_else(|| format!("görsel yok: {name}"))?;
+    let file: String = key.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
+    let rel = format!("{}/portrait/{file}.png", m.version);
+    let out = root(app).join(&rel);
+    if !out.is_file() {
+        let big = root(app).join(center(app, &m.version, key).await?);
+        tauri::async_runtime::spawn_blocking(move || {
+            let mut r = png::Decoder::new(std::io::BufReader::new(std::fs::File::open(&big).map_err(|e| e.to_string())?))
+                .read_info()
+                .map_err(|e| e.to_string())?;
+            let mut px = vec![0; r.output_buffer_size().ok_or("png boyutu")?];
+            let info = r.next_frame(&mut px).map_err(|e| e.to_string())?;
+            let (mut w, mut h) = (info.width, info.height);
+            while w > 256 {
+                (w, h, px) = half(w, h, &px);
+            }
+            write_png(&out, w, h, &px)
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+    }
+    Ok(rel)
 }
 
 // --- gem ikonları -----------------------------------------------------------------------

@@ -1,6 +1,7 @@
 //! İçe aktarılan PoB build'lerinin yerel kütüphanesi
 //! (`app_config_dir/builds.json`). Kod olduğu gibi saklanır, açılınca çözülür.
 
+use crate::build_name;
 use crate::pob::{self, Build};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -18,11 +19,23 @@ pub struct Summary {
     pub specs: usize,
     pub items: usize,
     pub has_notes: bool,
+    /// Yazarın verdiği ad ve alt başlık; yoksa boş
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub tagline: String,
+    /// Öne çıkan skill'ler
+    #[serde(default)]
+    pub skills: Vec<String>,
 }
 
 impl Summary {
     pub fn of(b: &Build) -> Self {
+        let (title, tagline) = build_name::authored(b);
         Self {
+            title,
+            tagline,
+            skills: build_name::key_skills(b),
             class_name: b.class_name.clone(),
             ascendancy: b.ascendancy.clone(),
             level: b.level,
@@ -122,11 +135,23 @@ fn clean_source(s: &str) -> String {
     }
 }
 
-fn default_name(b: &Build) -> String {
+/// Yazarın verdiği ad; yoksa ascendancy (skill adından isim türetilmez)
+fn default_name(s: &Summary) -> String {
+    [&s.title, &s.ascendancy, &s.class_name].into_iter().find(|n| !n.is_empty()).cloned().unwrap_or_default()
+}
+
+/// Eski sürümün "skill + ascendancy" biçimindeki otomatik adlarını ve özetini
+/// yeniler. Kullanıcının elle verdiği adlara dokunmaz.
+fn refresh(e: &mut StoredEntry) {
+    if !e.summary.skills.is_empty() {
+        return;
+    }
+    let Ok(b) = pob::parse_code(&e.code) else { return };
     let class = if b.ascendancy.is_empty() { &b.class_name } else { &b.ascendancy };
-    match &b.main_skill {
-        Some(s) => format!("{s} {class}"),
-        None => class.to_string(),
+    let auto = b.main_skill.as_ref().is_some_and(|s| e.name == format!("{s} {class}"));
+    e.summary = Summary::of(&b);
+    if auto {
+        e.name = default_name(&e.summary);
     }
 }
 
@@ -137,10 +162,11 @@ impl Library {
             .app_config_dir()
             .unwrap_or_else(|_| PathBuf::from("."))
             .join("builds.json");
-        let inner = std::fs::read(&path)
+        let mut inner: Stored = std::fs::read(&path)
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
+        inner.builds.iter_mut().for_each(refresh);
         Self { path, inner: Mutex::new(inner) }
     }
 
@@ -183,12 +209,13 @@ impl Library {
         let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
         let id = format!("{:x}", nanos);
         let name = name.trim();
+        let summary = Summary::of(&build);
         s.builds.push(StoredEntry {
             id: id.clone(),
-            name: if name.is_empty() { default_name(&build) } else { name.chars().take(80).collect() },
+            name: if name.is_empty() { default_name(&summary) } else { name.chars().take(80).collect() },
             source: clean_source(source),
             added: now(),
-            summary: Summary::of(&build),
+            summary,
             code,
         });
         self.save(&s)?;
@@ -266,7 +293,27 @@ mod tests {
         let st = follow_steps(&b);
         assert_eq!(st.iter().map(|s| (s.added, s.total)).collect::<Vec<_>>(), vec![(3, 3), (2, 5), (0, 1)]);
         assert_eq!(st[1].level, Some(90));
-        assert_eq!(default_name(&b), "Ice Strike Invoker");
+        assert_eq!(default_name(&Summary::of(&b)), "Invoker");
+    }
+
+    #[test]
+    fn refreshes_only_automatic_names() {
+        let old = |name: &str| {
+            let mut e = StoredEntry {
+                id: "1".into(),
+                name: name.into(),
+                source: String::new(),
+                added: 0,
+                summary: Summary::of(&pob::parse(pob::SAMPLE).unwrap()),
+                code: pob::encode(pob::SAMPLE),
+            };
+            e.summary.skills.clear();
+            refresh(&mut e);
+            assert_eq!(e.summary.skills, vec!["Ice Strike"]);
+            e.name
+        };
+        assert_eq!(old("Ice Strike Invoker"), "Invoker");
+        assert_eq!(old("Benim build'im"), "Benim build'im");
     }
 
     #[test]
@@ -278,7 +325,7 @@ mod tests {
         assert_eq!(lib.add(&code, "again", "").unwrap(), id, "aynı kod tekrar eklenmez");
         let l = lib.list();
         assert_eq!(l.builds.len(), 1);
-        assert_eq!(l.builds[0].name, "Ice Strike Invoker");
+        assert_eq!(l.builds[0].name, "Invoker");
         assert_eq!(l.builds[0].source, "", "izin verilmeyen site kaydedilmez");
         lib.update(&id, "Benim", "https://maxroll.gg/poe2/build-guides/x").unwrap();
         lib.set_follow(Some(id.clone())).unwrap();

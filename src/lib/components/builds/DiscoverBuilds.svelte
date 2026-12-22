@@ -1,11 +1,13 @@
 <script lang="ts">
+  import { listen } from "@tauri-apps/api/event";
   import { onMount } from "svelte";
-  import { fly, fade } from "svelte/transition";
+  import { fade } from "svelte/transition";
   import Icon from "$lib/components/Icon.svelte";
   import Tx from "$lib/components/Tx.svelte";
+  import BuildCard from "./BuildCard.svelte";
   import BuildDetail from "./BuildDetail.svelte";
   import { t } from "$lib/i18n";
-  import { api, artUrl, errorCode, timeAgo, type FoundBuild, type FoundListing, type GemArt } from "$lib/api";
+  import { api, errorCode, timeAgo, type FoundBuild, type FoundListing } from "$lib/api";
 
   let data = $state<FoundListing | null>(null);
   let loading = $state(false);
@@ -13,42 +15,49 @@
   let query = $state("");
   let cls = $state<string | null>(null);
   let openId = $state<string | null>(null);
-  let icons = $state.raw(new Map<string, GemArt | null>());
 
   async function load() {
     loading = true;
     error = null;
     try {
       data = await api.discoverList();
-      const names = [...new Set(data.builds.map((b) => b.mainSkill))];
-      api
-        .gemArt(names.map((name) => ({ skillId: "", gemId: "", name })))
-        .then((a) => (icons = new Map(names.map((n, i) => [n, a[i] ?? null]))))
-        .catch(() => {});
     } catch (e) {
       error = errorCode(e);
     } finally {
       loading = false;
     }
   }
-  onMount(load);
+  onMount(() => {
+    load();
+    // Yazarın verdiği adlar arka planda okundukça kartlara işlenir
+    const un = listen<FoundBuild>("discover-build", (e) => {
+      const i = data?.builds.findIndex((b) => b.id === e.payload.id) ?? -1;
+      if (data && i >= 0) data.builds[i] = { ...e.payload, hot: data.builds[i].hot };
+    });
+    return () => {
+      un.then((f) => f());
+    };
+  });
 
   const classes = $derived([...new Set(data?.builds.map((b) => b.className) ?? [])].sort());
   const shown = $derived.by(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     return (data?.builds ?? []).filter((b) => {
       if (cls && b.className !== cls) return false;
-      const hay = `${b.mainSkill} ${b.ascendancy} ${b.className}`.toLowerCase();
+      const hay = [b.name, b.tagline, b.ascendancy, b.className, b.mainSkill, ...b.skills].join(" ").toLowerCase();
       return words.every((w) => hay.includes(w));
     });
   });
   const hot = $derived(shown.filter((b) => b.hot != null));
-  const rest = $derived(shown.filter((b) => b.hot == null));
+  // Adı olan (guide olarak hazırlanmış) build'ler önde
+  const rest = $derived(
+    shown.filter((b) => b.hot == null).sort((a, b) => Number(!!b.name) - Number(!!a.name)),
+  );
   const openBuild = $derived(data?.builds.find((b) => b.id === openId) ?? null);
 
   const entryOf = (b: FoundBuild) => ({
     id: b.id,
-    name: `${b.mainSkill} ${b.ascendancy || b.className}`,
+    name: b.name || b.ascendancy || b.className,
     source: b.url,
     added: b.seen,
     summary: {
@@ -59,6 +68,9 @@
       specs: 0,
       items: 0,
       hasNotes: false,
+      title: b.name,
+      tagline: b.tagline,
+      skills: b.skills,
     },
   });
 
@@ -79,20 +91,24 @@
 {/snippet}
 
 {#snippet card(b: FoundBuild, i: number)}
-  <button class="card entry" onclick={() => (openId = b.id)} in:fly={{ y: 8, duration: 240, delay: Math.min(i, 12) * 25 }}>
-    <span class="sock">
-      {#if icons.get(b.mainSkill)?.file}<img src={artUrl(icons.get(b.mainSkill)!.file!)} alt="" draggable="false" />{/if}
-    </span>
-    <span class="body" lang="en">
-      <span class="skill">{b.mainSkill}</span>
-      <span class="who">{b.ascendancy || b.className} · Level {b.level}</span>
-      <span class="nums faint">
+  <BuildCard
+    className={b.className}
+    ascendancy={b.ascendancy}
+    name={b.name}
+    tagline={b.tagline}
+    level={b.level}
+    skills={b.skills.length ? b.skills : [b.mainSkill]}
+    index={i}
+    onclick={() => (openId = b.id)}
+  >
+    {#snippet footer()}
+      <span class="nums faint" lang="en">
         {#if b.life && b.life !== "0"}<span>{b.life} Life</span>{/if}
         {#if b.energyShield && b.energyShield !== "0"}<span>{b.energyShield} ES</span>{/if}
         {#if b.dps}<span>{b.dps} DPS</span>{/if}
       </span>
-    </span>
-  </button>
+    {/snippet}
+  </BuildCard>
 {/snippet}
 
 {#if openBuild}
@@ -249,60 +265,8 @@
     gap: 10px;
   }
   .sk {
-    height: 84px;
+    height: 132px;
     border-radius: 8px;
-  }
-  .entry {
-    padding: 12px 14px;
-    display: flex;
-    align-items: center;
-    gap: 13px;
-    text-align: left;
-    cursor: pointer;
-    color: inherit;
-    font: inherit;
-    min-width: 0;
-    transition:
-      transform 200ms var(--ease-out),
-      border-color 200ms ease,
-      box-shadow 200ms ease;
-  }
-  .entry:hover {
-    transform: translateY(-2px);
-    border-color: var(--gold-dim);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-  }
-  .sock {
-    flex: none;
-    width: 46px;
-    height: 46px;
-    border-radius: 50%;
-    border: 2px solid var(--gold-dim);
-    background: radial-gradient(circle, #1a1613, #0a0908);
-    overflow: hidden;
-  }
-  .sock img {
-    width: 100%;
-    height: 100%;
-    display: block;
-  }
-  .body {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 0;
-  }
-  .skill {
-    font-family: var(--font-display);
-    font-weight: 700;
-    color: var(--gold-bright);
-    font-size: 14.5px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .who {
-    font-size: 12.5px;
   }
   .nums {
     display: flex;

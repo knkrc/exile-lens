@@ -124,11 +124,16 @@ pub fn decode(code: &str) -> Result<String, PobError> {
         .decode(std_b64.trim_end_matches('='))
         .or_else(|_| base64::engine::general_purpose::STANDARD_NO_PAD.decode(std_b64.trim_end_matches('=')))
         .map_err(|_| PobError::NotACode)?;
+    const LIMIT: u64 = 32 * 1024 * 1024;
     let mut xml = String::new();
-    flate2::read::ZlibDecoder::new(&raw[..])
-        .take(32 * 1024 * 1024)
-        .read_to_string(&mut xml)
-        .map_err(|_| PobError::NotACode)?;
+    if flate2::read::ZlibDecoder::new(&raw[..]).take(LIMIT).read_to_string(&mut xml).is_err() {
+        // Bazı araçlar zlib başlığı olmadan ham deflate yazar
+        xml.clear();
+        flate2::read::DeflateDecoder::new(&raw[..])
+            .take(LIMIT)
+            .read_to_string(&mut xml)
+            .map_err(|_| PobError::NotACode)?;
+    }
     if !xml.contains("<PathOfBuilding") {
         return Err(PobError::NotACode);
     }
@@ -476,6 +481,15 @@ mod tests {
         assert_eq!((b.items[1].name.as_str(), b.items[1].base.as_str()), ("", "Smoky Ruby of the Lynx"));
         assert_eq!(b.item_sets[0].slots, vec![("Helmet".into(), 1), ("Ring 1".into(), 2)]);
         assert!(b.notes.starts_with("^7Ice Strike"));
+    }
+
+    #[test]
+    fn raw_deflate_code() {
+        use std::io::Write;
+        let mut z = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::default());
+        z.write_all(SAMPLE.as_bytes()).unwrap();
+        let code = base64::engine::general_purpose::URL_SAFE.encode(z.finish().unwrap());
+        assert_eq!(parse_code(&code).unwrap().ascendancy, "Invoker");
     }
 
     #[test]

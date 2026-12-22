@@ -3,6 +3,7 @@
   import { fly, fade } from "svelte/transition";
   import Icon from "$lib/components/Icon.svelte";
   import Tx from "$lib/components/Tx.svelte";
+  import AscPortrait from "./AscPortrait.svelte";
   import PassiveTreeView from "./PassiveTreeView.svelte";
   import { t } from "$lib/i18n";
   import { openBuildId, settings } from "$lib/stores";
@@ -200,6 +201,19 @@
     if (url) api.openGuide(url, true).catch((e) => (error = errorCode(e)));
   }
 
+  const asc = $derived(entry.summary.ascendancy || entry.summary.className);
+  // Adsız build'in adı ascendancy'dir; ikinci kez yazma
+  const named = $derived(entry.name.toLowerCase() !== asc.toLowerCase());
+  const facts = $derived(
+    [
+      entry.name === entry.summary.title && entry.summary.tagline,
+      entry.summary.ascendancy && entry.summary.className,
+      entry.summary.level > 1 && `Level ${entry.summary.level}`,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  );
+
   const SUBS: Sub[] = ["tree", "gems", "items", "notes"];
 </script>
 
@@ -217,15 +231,13 @@
         <button class="btn ghost" onclick={() => (editing = false)}>{$t("common.cancel")}</button>
       </div>
     {:else}
-      <div class="title">
-        <h1 lang="en">{entry.name}</h1>
-        {#if build}
-          <p class="sub">
-            <span lang="en">{build.ascendancy || build.className}</span>
-            {#if build.level > 1}· <span lang="en">Level {build.level}</span>{/if}
-            {#if build.mainSkill}· <span lang="en">{build.mainSkill}</span>{/if}
-          </p>
-        {/if}
+      <div class="title" lang="en">
+        <AscPortrait name={asc} size={64} />
+        <div>
+          <h1>{asc}</h1>
+          {#if named}<p class="bname">{entry.name}</p>{/if}
+          <p class="sub">{facts}</p>
+        </div>
       </div>
       <div class="actions">
         {#if remote}
@@ -462,6 +474,18 @@
   .title {
     flex: 1 1 260px;
     min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .title > div {
+    min-width: 0;
+  }
+  .bname {
+    margin: 2px 0 0;
+    font-size: 16px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
   }
   .title h1 {
     margin: 0;

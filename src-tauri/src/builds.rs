@@ -65,6 +65,7 @@ pub fn open_guide(app: &AppHandle, url: &str, external: bool, side: bool) -> Res
             .min_inner_size(520.0, 480.0)
             .background_color(tauri::window::Color(10, 9, 8, 255))
             .on_download(on_download)
+            .on_document_title_changed(|_, title| *PAGE_TITLE.lock().unwrap() = title)
             .build()
             .map_err(|e| e.to_string())?,
     };
@@ -75,6 +76,9 @@ pub fn open_guide(app: &AppHandle, url: &str, external: bool, side: bool) -> Res
     let _ = win.set_focus();
     Ok(())
 }
+
+/// Rehber penceresindeki sayfanın başlığı: oradan eklenen build adını buradan alır
+static PAGE_TITLE: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 
 fn is_build_file(p: &std::path::Path) -> bool {
     p.extension().is_some_and(|e| e.eq_ignore_ascii_case("build"))
@@ -148,8 +152,9 @@ fn watch_copies(app: AppHandle) {
 /// Build'i kütüphaneye ekler ve ana pencerede açtırır ("build-imported").
 fn capture(app: AppHandle, text: String, source: String) {
     use tauri::Emitter;
+    let page = crate::build_name::from_page(&PAGE_TITLE.lock().unwrap(), &source);
     tauri::async_runtime::spawn(async move {
-        match crate::import_text(&app, &text, "", &source).await {
+        match crate::import_text(&app, &text, "", &source, &page).await {
             Ok(id) => {
                 let _ = app.emit("build-imported", id);
                 if let Some(main) = app.get_webview_window("main") {
