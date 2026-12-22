@@ -80,34 +80,6 @@ export function installDevMock() {
         };
       case "campaign_state":
         return mockCampaign();
-      case "build_popularity":
-        return {
-          fetchedAt: Math.floor(Date.now() / 1000) - 300,
-          leagues: [
-            ["Conquerors of Wraeclast", "conquerorsofwraeclast", 124053, false, false],
-            ["HC Conquerors of Wraeclast", "conquerorsofwraeclasthc", 4975, true, false],
-            ["SSF Conquerors of Wraeclast", "conquerorsofwraeclastssf", 6645, false, true],
-            ["Standard", "standard", 514, false, false],
-          ].map(([name, url, total, hardcore, ssf]) => ({
-            name,
-            url,
-            total,
-            hardcore,
-            ssf,
-            classes: [
-              ["Master at Arms", 23.05, 1],
-              ["Acolyte of Chayula", 13.44, 1],
-              ["Infiltrator", 9.99, -1],
-              ["Deadeye", 6.31, -1],
-              ["Infernalist", 5.97, -1],
-              ["Gemling Legionnaire", 5.61, 1],
-              ["Assassin", 4.48, -1],
-              ["Titan", 4.12, 1],
-              ["Blood Mage", 2.97, 1],
-              ["Knight", 2.69, 1],
-            ].map(([c, p, tr]) => ({ class: c, percentage: p, trend: tr })),
-          })),
-        };
       case "open_guide":
         return null;
       case "character_stats":

@@ -160,26 +160,6 @@ export interface CheckOptions {
   onlineOnly?: boolean;
 }
 
-export interface ClassStat {
-  class: string;
-  percentage: number;
-  trend: number;
-}
-
-export interface BuildLeague {
-  name: string;
-  url: string;
-  total: number;
-  hardcore: boolean;
-  ssf: boolean;
-  classes: ClassStat[];
-}
-
-export interface Popularity {
-  leagues: BuildLeague[];
-  fetchedAt: number;
-}
-
 // --- Build kütüphanesi (Path of Building) ---
 
 export interface BuildSummary {
@@ -381,7 +361,6 @@ export const api = {
   hideOverlay: () => invoke<void>("hide_overlay"),
   campaignState: () => invoke<import("./campaign/route").CampaignState>("campaign_state"),
   characterStats: () => invoke<CharStats>("character_stats"),
-  buildPopularity: (force = false) => invoke<Popularity>("build_popularity", { force }),
   market: (force = false) => invoke<Market>("market", { force }),
   routeGetLayout: () => invoke<{ x: number | null; y: number | null; collapsed: boolean }>("route_get_layout"),
   routeReport: (height: number, hit: [number, number, number, number] | null) =>

@@ -106,15 +106,6 @@ async fn open_market_item(
     builds::open_guide(&app, &url, true, false)
 }
 
-#[tauri::command]
-async fn build_popularity(
-    force: Option<bool>,
-    builds: State<'_, builds::Builds>,
-    trade: State<'_, Arc<TradeClient>>,
-) -> CmdResult<builds::Popularity> {
-    builds.popularity(&trade.http, force.unwrap_or(false)).await
-}
-
 // async olmalı: Windows'ta senkron komutta pencere oluşturmak WebView2'yi kilitler.
 #[tauri::command]
 async fn open_guide(app: AppHandle, url: String, external: Option<bool>, side: Option<bool>) -> CmdResult<()> {
@@ -361,7 +352,6 @@ pub fn run() {
                 }
             });
 
-            app.manage(builds::Builds::default());
             app.manage(discover::Discover::default());
             app.manage(market::MarketState::default());
             app.manage(trade::account::ListingsCache::default());
@@ -399,7 +389,6 @@ pub fn run() {
             hide_overlay,
             campaign_state,
             character_stats,
-            build_popularity,
             account_listings,
             market,
             open_market_item,
