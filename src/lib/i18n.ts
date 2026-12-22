@@ -526,8 +526,8 @@ const en: Record<Key, string> = {
   "mybuilds.how1": "Open a build guide on Mobalytics, Maxroll or poe.ninja.",
   "mybuilds.how2": "Copy the code with the “Path of Building” or “Copy PoB” button.",
   "mybuilds.how3": "The build is added here automatically.",
-  "mybuilds.steps": "{n} tree steps",
-  "mybuilds.itemsN": "{n} items",
+  "mybuilds.steps": "{n} tree step|{n} tree steps",
+  "mybuilds.itemsN": "{n} item|{n} items",
   "mybuilds.hasNotes": "Has notes",
   "mybuilds.back": "My Builds",
   "mybuilds.follow": "Follow",
@@ -626,6 +626,9 @@ export const t = derived(locale, ($locale) => {
   const d = dicts[$locale] ?? tr;
   return (key: Key, vars?: Record<string, string | number>) => {
     let s: string = d[key] ?? key;
+    // "tekil|çoğul": İngilizcede sayıya göre seçilir
+    const forms = s.split("|");
+    if (forms.length === 2 && vars && "n" in vars) s = forms[Number(vars.n) === 1 ? 0 : 1];
     if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, String(v));
     return s;
   };

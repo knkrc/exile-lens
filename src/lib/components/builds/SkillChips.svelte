@@ -11,7 +11,7 @@
     <span class="chip" title={s}>
       <span class="ic">
         {#await gemIcon(s) then a}
-          {#if a?.file}<img src={artUrl(a.file)} alt={i ? s : ""} draggable="false" />{/if}
+          {#if a?.file}<img src={artUrl(a.file)} alt={i ? s : ""} draggable="false" />{:else}{s.slice(0, 1)}{/if}
         {/await}
       </span>
       {#if i === 0}<span class="nm">{s}</span>{/if}
@@ -41,6 +41,10 @@
     height: 22px;
     border-radius: 50%;
     overflow: hidden;
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    color: var(--gold-dim);
     background: #0a0908;
     box-shadow: 0 0 0 1px var(--line);
   }

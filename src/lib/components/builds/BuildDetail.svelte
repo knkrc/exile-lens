@@ -371,7 +371,11 @@
                     style="--gc: {gemColor(gem)}"
                   >
                     <span class="sock">
-                      {#if gemFile(gem)}<img src={artUrl(gemFile(gem)!)} alt="" draggable="false" />{/if}
+                      {#if gemFile(gem)}
+                        <img src={artUrl(gemFile(gem)!)} alt="" draggable="false" />
+                      {:else if gemArts.size}
+                        <span class="noicon" aria-hidden="true">{gem.name.slice(0, 1)}</span>
+                      {/if}
                     </span>
                     <span class="gtext">
                       <span class="gname" lang="en">{gem.name}</span>
@@ -753,6 +757,15 @@
     height: 100%;
     object-fit: cover;
     display: block;
+  }
+  /* Kaynak veride ikonu olmayan gem (bazı Lineage support'lar) */
+  .noicon {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    font-family: var(--font-display);
+    font-weight: 700;
+    color: var(--gc);
   }
   .sock::after {
     content: "";
