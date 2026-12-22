@@ -5,7 +5,7 @@
   import Tx from "$lib/components/Tx.svelte";
   import PassiveTreeView from "./PassiveTreeView.svelte";
   import { t } from "$lib/i18n";
-  import { settings } from "$lib/stores";
+  import { openBuildId, settings } from "$lib/stores";
   import { campaign } from "$lib/campaign/store";
   import { api, artUrl, errorCode, type BuildEntry, type GemArt, type PassiveTree, type PobBuild, type PobGem } from "$lib/api";
   import { stepForLevel, pobColorRuns, slotRank, itemTradeUrl, rarityVar } from "$lib/builds";
@@ -13,10 +13,12 @@
   interface Props {
     entry: BuildEntry;
     following: boolean;
+    /** Keşfet'ten açıldı: kütüphanede değil, yalnız görüntüleniyor */
+    remote?: boolean;
     onback: () => void;
     onchange: () => void;
   }
-  let { entry, following, onback, onchange }: Props = $props();
+  let { entry, following, remote = false, onback, onchange }: Props = $props();
 
   type Sub = "tree" | "gems" | "items" | "notes";
   let sub = $state<Sub>("tree");
@@ -61,7 +63,7 @@
 
   onMount(async () => {
     try {
-      const b = await api.libraryGet(entry.id);
+      const b = await (remote ? api.discoverGet(entry.id) : api.libraryGet(entry.id));
       build = b;
       step = b.activeSpec;
       skillSet = b.activeSkillSet;
@@ -82,7 +84,10 @@
 
   // Takipteyken (kullanıcı başka adım seçmediyse) level'a uyan adım
   $effect(() => {
-    if (following && !manualStep && followStep != null) step = followStep;
+    if (following && !manualStep && followStep != null) {
+      step = followStep;
+      pickStage(build!.specs[followStep].title);
+    }
   });
 
   const spec = $derived(build?.specs[step] ?? null);
@@ -129,6 +134,29 @@
     if (v >= 1e6) return `${(v / 1e6).toFixed(1)}M`;
     if (v >= 1e4) return `${(v / 1e3).toFixed(0)}K`;
     return Math.round(v).toLocaleString();
+  }
+
+  // Guide'larda tree, gem ve item set'leri aynı adı taşır ("Levels 15 to 27"):
+  // birini seçince diğerleri de o aşamaya geçer
+  function pickStage(title: string) {
+    if (!build || !title) return;
+    const at = (l: { title: string }[]) => l.findIndex((s) => s.title === title);
+    const [a, b, c] = [at(build.specs), at(build.skillSets), at(build.itemSets)];
+    if (a >= 0) step = a;
+    if (b >= 0) skillSet = b;
+    if (c >= 0) itemSet = c;
+  }
+
+  let saving = $state(false);
+  async function saveToLibrary() {
+    saving = true;
+    try {
+      openBuildId.set(await api.discoverSave(entry.id));
+    } catch (e) {
+      error = errorCode(e);
+    } finally {
+      saving = false;
+    }
   }
 
   async function toggleFollow() {
@@ -179,7 +207,7 @@
   <header class="top">
     <button class="btn ghost back" onclick={onback}>
       <span class="flip"><Icon name="up" size={14} /></span>
-      {$t("mybuilds.back")}
+      {remote ? $t("discover.title") : $t("mybuilds.back")}
     </button>
     {#if editing}
       <div class="edit" in:fade={{ duration: 150 }}>
@@ -194,24 +222,33 @@
         {#if build}
           <p class="sub">
             <span lang="en">{build.ascendancy || build.className}</span>
-            · <span lang="en">Level {build.level}</span>
+            {#if build.level > 1}· <span lang="en">Level {build.level}</span>{/if}
             {#if build.mainSkill}· <span lang="en">{build.mainSkill}</span>{/if}
           </p>
         {/if}
       </div>
       <div class="actions">
+        {#if remote}
+          <button class="btn" onclick={saveToLibrary} disabled={saving || !build}>
+            <Icon name="spark" size={14} />
+            <span><Tx text={$t("discover.save")} /></span>
+          </button>
+        {:else}
         <button class={["btn", following ? "" : "ghost", { on: following }]} onclick={toggleFollow}>
           <Icon name={following ? "check" : "spark"} size={14} />
           {following ? $t("mybuilds.following") : $t("mybuilds.follow")}
         </button>
+        {/if}
         {#if entry.source}
           <button class="btn ghost" onclick={openGuide} title={entry.source}>
             <Icon name="external" size={14} />
-            <span><Tx text={$t("mybuilds.openGuide")} /></span>
+            <span><Tx text={$t(remote ? "discover.openSource" : "mybuilds.openGuide")} /></span>
           </button>
         {/if}
+        {#if !remote}
         <button class="btn ghost icon" onclick={startEdit} title={$t("mybuilds.edit")}><Icon name="gear" size={14} /></button>
         <button class="btn ghost icon danger" onclick={remove} title={$t("mybuilds.delete")}><Icon name="close" size={14} /></button>
+        {/if}
       </div>
     {/if}
   </header>
@@ -248,6 +285,7 @@
                 onclick={() => {
                   step = i;
                   manualStep = true;
+                  pickStage(s.title);
                 }}
                 title={`${s.nodes.length} ${$t("tree.points")}`}
               >
@@ -298,7 +336,11 @@
         {#if build.skillSets.length > 1}
           <div class="steps">
             {#each build.skillSets as s, i}
-              <button class={["step", { active: i === skillSet }]} onclick={() => (skillSet = i)}>
+              <button class={["step", { active: i === skillSet }]} onclick={() => {
+                  skillSet = i;
+                  manualStep = true;
+                  pickStage(s.title);
+                }}>
                 <span lang="en">{s.title || `Set ${i + 1}`}</span>
               </button>
             {/each}
@@ -322,7 +364,7 @@
                     <span class="gtext">
                       <span class="gname" lang="en">{gem.name}</span>
                       <span class="glvl" lang="en">
-                        Level {gem.level}{#if gem.quality}<span class="q">&nbsp;· {gem.quality}% Quality</span>{/if}
+                        {#if gem.level}Level {gem.level}{/if}{#if gem.quality}<span class="q">&nbsp;· {gem.quality}% Quality</span>{/if}
                       </span>
                     </span>
                   </div>
@@ -339,7 +381,11 @@
         {#if build.itemSets.length > 1}
           <div class="steps">
             {#each build.itemSets as s, i}
-              <button class={["step", { active: i === itemSet }]} onclick={() => (itemSet = i)}>
+              <button class={["step", { active: i === itemSet }]} onclick={() => {
+                  itemSet = i;
+                  manualStep = true;
+                  pickStage(s.title);
+                }}>
                 <span lang="en">{s.title || `Set ${i + 1}`}</span>
               </button>
             {/each}
@@ -357,8 +403,8 @@
                     </button>
                   {/if}
                 </div>
-                {#if item.name}<div class="iname" style="color: {rarityVar(item.rarity)}" lang="en">{item.name}</div>{/if}
-                <div class="ibase" style={item.name ? "" : `color: ${rarityVar(item.rarity)}`} lang="en">{item.base}</div>
+                {#if item.name}<div class="iname" style="color: {rarityVar(item.rarity === "HINT" && item.base === "Unique" ? "UNIQUE" : item.rarity)}" lang="en">{item.name}</div>{/if}
+                {#if item.rarity !== "HINT"}<div class="ibase" style={item.name ? "" : `color: ${rarityVar(item.rarity)}`} lang="en">{item.base}</div>{/if}
                 {#if item.implicits.length}
                   <div class="mods imp">
                     {#each item.implicits as m}<div lang="en">{m}</div>{/each}

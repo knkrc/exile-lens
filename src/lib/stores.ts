@@ -4,6 +4,9 @@ import { locale } from "./i18n";
 
 export const settings = writable<Settings | null>(null);
 
+/** Build'lerim'de açılması istenen build (guide'dan içe aktarma, Keşfet'ten ekleme) */
+export const openBuildId = writable<string | null>(null);
+
 export async function loadSettings() {
   // Pencere, Rust tarafı setup'ı bitirmeden yüklenebiliyor; kısa aralıklarla yeniden dene.
   let s: Settings | undefined;

@@ -5,7 +5,9 @@
 //! Not: poe.ninja'nın karakter/skill araması `/api/protected/` altında ve
 //! sitenin kendisi için; onu kullanmıyoruz. Mobalytics ve Maxroll'dan veri
 //! çekmiyoruz (Maxroll robots.txt yasaklıyor, Mobalytics bot korumalı);
-//! sadece kullanıcının görüntülemesi için sayfalarını açıyoruz.
+//! sadece kullanıcının görüntülemesi için sayfalarını açıyoruz. Kullanıcı o
+//! sayfada sitenin kendi düğmesiyle PoB kodunu kopyalar ya da `.build` dosyasını
+//! indirirse build kütüphaneye eklenir (`capture`).
 
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
@@ -22,6 +24,8 @@ const GUIDE_HOSTS: &[&str] = &[
     "mobalytics.gg",
     "maxroll.gg",
     "pobb.in",
+    "pob.codes",
+    "poe2db.tw",
     "www.pathofexile.com",
 ];
 
@@ -169,14 +173,102 @@ pub fn open_guide(app: &AppHandle, url: &str, external: bool, side: bool) -> Res
             .inner_size(1240.0, 820.0)
             .min_inner_size(520.0, 480.0)
             .background_color(tauri::window::Color(10, 9, 8, 255))
+            .on_download(on_download)
             .build()
             .map_err(|e| e.to_string())?,
     };
+    watch_copies(app.clone());
     if side {
         dock_right(app, &win);
     }
     let _ = win.set_focus();
     Ok(())
+}
+
+fn is_build_file(p: &std::path::Path) -> bool {
+    p.extension().is_some_and(|e| e.eq_ignore_ascii_case("build"))
+}
+
+/// Rehber penceresinde indirilen `.build` dosyası İndirilenler yerine geçici
+/// klasöre alınır ve kütüphaneye eklenir. Diğer indirmeler olduğu gibi sürer.
+fn on_download(win: tauri::Webview, ev: tauri::webview::DownloadEvent<'_>) -> bool {
+    use tauri::webview::DownloadEvent;
+    let tmp = std::env::temp_dir().join("exile-lens-builds");
+    match ev {
+        DownloadEvent::Requested { destination, .. } if is_build_file(destination) => {
+            if std::fs::create_dir_all(&tmp).is_ok() {
+                if let Some(n) = destination.file_name() {
+                    *destination = tmp.join(n);
+                }
+            }
+        }
+        DownloadEvent::Finished { path: Some(path), success: true, .. } if is_build_file(&path) && path.starts_with(&tmp) => {
+            let small = std::fs::metadata(&path).is_ok_and(|m| m.len() < 4_000_000);
+            let text = small.then(|| std::fs::read_to_string(&path).ok()).flatten();
+            let _ = std::fs::remove_file(&path);
+            if let Some(text) = text {
+                let source = win.url().map(|u| u.to_string()).unwrap_or_default();
+                capture(win.app_handle().clone(), text, source);
+            }
+        }
+        _ => {}
+    }
+    true
+}
+
+/// Rehber penceresi açık ve öndeyken panoya kopyalanan build'i yakalar.
+/// Pano yalnız değiştiğinde okunur; pencere kapanınca izleme durur.
+fn watch_copies(app: AppHandle) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use windows::Win32::System::DataExchange::GetClipboardSequenceNumber;
+    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+    static RUNNING: AtomicBool = AtomicBool::new(false);
+    if RUNNING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(move || {
+        let seq = || unsafe { GetClipboardSequenceNumber() };
+        let mut last = seq();
+        while let Some(win) = app.get_webview_window(GUIDE_LABEL) {
+            std::thread::sleep(Duration::from_millis(400));
+            let cur = seq();
+            if cur == last {
+                continue;
+            }
+            last = cur;
+            // `is_focused` sayfa klavye odağını alınca false döner; ön plan penceresine bak
+            let front = unsafe { GetForegroundWindow() }.0 as isize;
+            if !win.hwnd().is_ok_and(|h| h.0 as isize == front) {
+                continue;
+            }
+            let Some(text) = arboard::Clipboard::new().ok().and_then(|mut c| c.get_text().ok()) else { continue };
+            let t = text.trim();
+            if t.len() < 4_000_000
+                && (crate::discover::is_link(t) || crate::build_file::looks_like(t) || crate::pob::parse_code(t).is_ok())
+            {
+                let source = win.url().map(|u| u.to_string()).unwrap_or_default();
+                capture(app.clone(), t.to_string(), source);
+            }
+        }
+        RUNNING.store(false, Ordering::SeqCst);
+    });
+}
+
+/// Build'i kütüphaneye ekler ve ana pencerede açtırır ("build-imported").
+fn capture(app: AppHandle, text: String, source: String) {
+    use tauri::Emitter;
+    tauri::async_runtime::spawn(async move {
+        match crate::import_text(&app, &text, "", &source).await {
+            Ok(id) => {
+                let _ = app.emit("build-imported", id);
+                if let Some(main) = app.get_webview_window("main") {
+                    let _ = main.unminimize();
+                    let _ = main.set_focus();
+                }
+            }
+            Err(e) => log::warn!("guide'dan build alınamadı: {e}"),
+        }
+    });
 }
 
 /// Rehber penceresini ana pencerenin sağına yerleştirir; ekrana sığmazsa

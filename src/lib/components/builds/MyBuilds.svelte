@@ -5,6 +5,7 @@
   import Tx from "$lib/components/Tx.svelte";
   import BuildDetail from "./BuildDetail.svelte";
   import { t, locale } from "$lib/i18n";
+  import { openBuildId } from "$lib/stores";
   import { api, errorCode, type BuildListing, type BuildSummary } from "$lib/api";
 
   let list = $state<BuildListing | null>(null);
@@ -49,6 +50,17 @@
     return () => window.removeEventListener("focus", onFocus);
   });
 
+  // Başka yerden eklenen build'i aç
+  $effect(() => {
+    const id = $openBuildId;
+    if (!id) return;
+    clip = null;
+    load().then(() => {
+      openId = id;
+      openBuildId.set(null);
+    });
+  });
+
   // Yapıştırılan kodun önizlemesi
   let timer = 0;
   $effect(() => {
@@ -61,7 +73,7 @@
       try {
         preview = await api.pobPreview(c);
       } catch (e) {
-        previewErr = errorCode(e);
+        if (c === code.trim()) previewErr = errorCode(e);
       }
     }, 250);
   });
@@ -90,7 +102,7 @@
   }
 
   const describe = (s: BuildSummary) =>
-    [s.ascendancy || s.className, `Level ${s.level}`, s.mainSkill].filter(Boolean).join(" · ");
+    [s.ascendancy || s.className, s.level > 1 && `Level ${s.level}`, s.mainSkill].filter(Boolean).join(" · ");
 
   const openEntry = $derived(list?.builds.find((b) => b.id === openId) ?? null);
   const dateFmt = $derived(new Intl.DateTimeFormat($locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium" }));

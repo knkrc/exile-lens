@@ -135,8 +135,7 @@ pub fn decode(code: &str) -> Result<String, PobError> {
     Ok(xml)
 }
 
-/// XML'i (test ve kütüphane için) koda çevirir.
-#[cfg(test)]
+/// XML'i koda çevirir (`.build` dosyaları kütüphaneye böyle girer).
 pub fn encode(xml: &str) -> String {
     use std::io::Write;
     let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
@@ -331,7 +330,7 @@ fn parse_item(id: u32, text: &str) -> Option<Item> {
     };
     let mut i = 0;
     // Rare/unique: ikinci satır base adı
-    if matches!(rarity.as_str(), "RARE" | "UNIQUE" | "RELIC") {
+    if matches!(rarity.as_str(), "RARE" | "UNIQUE" | "RELIC" | "HINT") {
         if let Some(b) = rest.first().filter(|l| !l.contains(": ")) {
             item.name = first;
             item.base = b.to_string();

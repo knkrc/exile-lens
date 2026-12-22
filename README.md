@@ -19,7 +19,9 @@ Rust ([Tauri 2](https://tauri.app)) arka uç + Svelte 5 arayüz.
 | Stash'in tamamı (PoE2 için GGG'nin stash API'si yok) | ⏸️ |
 | Kampanya rotası: Client.txt'den bölge takibi, 6 act + endgame rehberi, oyun üstü widget (Ctrl+Shift+R) | ✅ |
 | Popüler buildler: poe.ninja ascendancy popülerliği (lig bazında, trendli) + uygulama içi rehber penceresi (poe.ninja, Mobalytics, Maxroll) | ✅ |
-| Build'lerim: Path of Building kodunu içe aktar (panodan otomatik fark eder); passive tree oyundaki görselleriyle (node ikonları, çerçeveler, bağlantılar, ascendancy) ve adımlar arası farkla, gem'ler ikonlarıyla, item'lar, yazarın notları; guide yan pencerede | ✅ |
+| Keşfet: oyuncuların [pob.codes](https://pob.codes)'ta herkese açık paylaştığı gerçek build'ler; passive tree, gem, item ve notlarıyla uygulama içinde açılır | ✅ |
+| Guide penceresinden içe aktarma: Mobalytics, Maxroll gibi sitelerde kopyalanan PoB kodu ya da indirilen `.build` dosyası kütüphaneye kendiliğinden eklenir | ✅ |
+| Build'lerim: PoB kodu, pob.codes / poe2db.tw bağlantısı ya da oyunun resmi `.build` biçimi (panodan otomatik fark eder); passive tree oyundaki görselleriyle (node ikonları, çerçeveler, bağlantılar, ascendancy) ve adımlar arası farkla, gem'ler ikonlarıyla, item'lar, yazarın notları; guide yan pencerede | ✅ |
 | Build takibi: karakter level'ına göre hedef tree adımı, level atlayınca oyun üstü widget'ta hatırlatma | ✅ |
 
 ## Kullanım
@@ -72,6 +74,8 @@ src-tauri/src/
   ninja.rs                poe.ninja currency kurları
   pob.rs                  Path of Building kodu çözücü (base64 + zlib + XML)
   build_library.rs        İçe aktarılan build'lerin yerel kütüphanesi ve takip
+  build_file.rs           Oyunun resmi `.build` dosyasını PoB biçimine çevirir
+  discover.rs             Keşfet listesi ve paylaşım bağlantıları (pob.codes, poe2db.tw)
   passive_tree.rs         PoE2 passive tree verisi (indirme, konum hesabı, önbellek)
   tree_art.rs             Ağaç ve gem görselleri (DDS çözme, atlas, art:// protokolü)
   hotkeys.rs, game.rs     Global kısayollar, oyun penceresi tespiti, Ctrl+Alt+C

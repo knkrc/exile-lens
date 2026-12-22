@@ -470,6 +470,11 @@ impl GemIndex {
         Self { list, by_skill, by_id, by_name }
     }
 
+    /// Metadata id'sinden gem adı
+    pub fn name_of(&self, id: &str) -> Option<String> {
+        self.by_id.get(&id.to_lowercase()).map(|i| self.list[*i].name.clone()).filter(|n| !n.is_empty())
+    }
+
     fn find(&self, k: &GemKey) -> Option<&GemInfo> {
         let pick = |m: &HashMap<String, usize>, key: &str| m.get(&key.to_lowercase()).copied();
         pick(&self.by_skill, &k.skill_id)
@@ -533,7 +538,7 @@ pub fn parse_gems(json: &[u8]) -> Result<Vec<GemInfo>, String> {
     Ok(list)
 }
 
-async fn gem_index(app: &AppHandle) -> Result<Arc<GemIndex>, String> {
+pub async fn gem_index(app: &AppHandle) -> Result<Arc<GemIndex>, String> {
     let state = app.state::<ArtState>();
     let mut slot = state.gems.lock().await;
     if let Some(g) = slot.as_ref() {

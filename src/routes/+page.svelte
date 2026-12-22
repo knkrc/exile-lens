@@ -12,6 +12,7 @@
   import MarketPage from "$lib/pages/MarketPage.svelte";
   import { loadSettings } from "$lib/stores";
   import { api } from "$lib/api";
+  import { openBuildId } from "$lib/stores";
   import type { Tab } from "$lib/types";
 
   let tab = $state<Tab>("character");
@@ -21,8 +22,14 @@
     loadSettings().catch(console.error);
     api.gameFocused().then((v) => (gameActive = v)).catch(() => {});
     const un = listen<boolean>("game-focus", (e) => (gameActive = e.payload));
+    // Guide penceresinde kopyalanan/indirilen build kütüphaneye eklendi
+    const imported = listen<string>("build-imported", (e) => {
+      openBuildId.set(e.payload);
+      tab = "builds";
+    });
     return () => {
       un.then((f) => f());
+      imported.then((f) => f());
     };
   });
 </script>

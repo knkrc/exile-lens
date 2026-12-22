@@ -205,6 +205,28 @@ export interface BuildListing {
   follow: string | null;
 }
 
+/** Keşfet: herkese açık paylaşılmış gerçek build */
+export interface FoundBuild {
+  id: string;
+  url: string;
+  mainSkill: string;
+  className: string;
+  ascendancy: string;
+  level: number;
+  patch: string;
+  life: string;
+  energyShield: string;
+  dps: string;
+  hot: number | null;
+  seen: number;
+}
+
+export interface FoundListing {
+  builds: FoundBuild[];
+  fetchedAt: number;
+  stale: boolean;
+}
+
 export interface PobSpec {
   title: string;
   treeVersion: string;
@@ -369,6 +391,9 @@ export const api = {
   openMarketItem: (name: string, have: string) => invoke<void>("open_market_item", { name, have }),
   accountListings: (force = false) => invoke<AccountListings>("account_listings", { force }),
   openGuide: (url: string, external = false, side = false) => invoke<void>("open_guide", { url, external, side }),
+  discoverList: () => invoke<FoundListing>("discover_list"),
+  discoverGet: (id: string) => invoke<PobBuild>("discover_get", { id }),
+  discoverSave: (id: string) => invoke<string>("discover_save", { id }),
   pobPreview: (code: string) => invoke<BuildSummary>("pob_preview", { code }),
   clipboardPob: () => invoke<[string, BuildSummary, boolean] | null>("clipboard_pob"),
   libraryList: () => invoke<BuildListing>("library_list"),

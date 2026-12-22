@@ -31,7 +31,7 @@ thiserror = "2.0.21"
 arboard = "3.7.0"
 regex = "1.13.2"
 tokio = { version = "1.54.2", features = ["sync", "time", "macros", "rt-multi-thread"] }
-windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_Graphics_Gdi", "Win32_Security_Credentials"] }
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_Graphics_Gdi", "Win32_Security_Credentials", "Win32_System_DataExchange"] }
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "gzip", "http2"] }
 base64 = "0.22"
 flate2 = "1.1.11"

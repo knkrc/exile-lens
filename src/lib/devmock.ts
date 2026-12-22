@@ -31,6 +31,19 @@ export function installDevMock() {
         return `1_0/center/${String(a.name)}.png`;
       case "gem_art":
         return (a.gems as { name: string }[]).map((g) => MOCK_GEMS[g.name] ?? null);
+      case "discover_list":
+        return {
+          fetchedAt: Math.floor(Date.now() / 1000) - 120,
+          stale: false,
+          builds: [
+            { ...MOCK_FOUND, id: "m1", mainSkill: "Fireball", className: "Witch", ascendancy: "Infernalist", hot: 0 },
+            { ...MOCK_FOUND, id: "m2", mainSkill: "Flame Wall", className: "Sorceress", ascendancy: "Stormweaver", hot: null },
+          ],
+        };
+      case "discover_get":
+        return mockLib.get(String(a.id));
+      case "discover_save":
+        return a.id;
       case "library_list":
         return mockLib.list();
       case "library_get":
@@ -182,6 +195,8 @@ interface MockTree {
 let treeP: Promise<MockTree> | null = null;
 
 /** Rust'taki passive_tree::process ile aynı dönüşüm (yalnızca geliştirme) */
+const MOCK_FOUND = { url: "https://pob.codes/b/mock", level: 90, patch: "1.0", life: "2,410", energyShield: "3,120", dps: "384,000", seen: 0 };
+
 const MOCK_GEMS: Record<string, { file: string | null; color: string }> = {
   Fireball: { file: "gems/Art_2DArt_SkillIcons_4k_SorceressGreaterFireball.png", color: "b" },
   "Flame Wall": { file: "gems/Art_2DArt_SkillIcons_4k_SorceressFlameWall.png", color: "b" },

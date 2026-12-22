@@ -90,7 +90,11 @@ export function slotRank(slot: string): number {
 export function itemTradeUrl(item: PobItem, league: string): string | null {
   if (!league || !item.base) return null;
   const query: Record<string, unknown> = { status: { option: "online" } };
-  if (item.rarity === "UNIQUE" && item.name) {
+  if (item.rarity === "HINT") {
+    // `.build` dosyasındaki öneri: yalnız unique adı aranabilir
+    if (item.base !== "Unique") return null;
+    query.name = item.name;
+  } else if (item.rarity === "UNIQUE" && item.name) {
     query.name = item.name;
     query.type = item.base;
   } else {
