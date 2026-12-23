@@ -116,34 +116,36 @@ async fn open_guide(app: AppHandle, url: String, external: Option<bool>, side: O
 // --- Build kütüphanesi (PoB) ---
 
 /// Yapıştırılan metni PoB koduna çevirir: kodun kendisi, desteklenen bir
-/// paylaşım bağlantısı ya da `.build` dosyasının içeriği. (kod, ad, bağlantı)
-async fn to_code(app: &AppHandle, text: &str) -> CmdResult<(String, String, String)> {
+/// paylaşım bağlantısı ya da `.build` dosyalarının içeriği. (kod, ad, bağlantı)
+async fn to_code(app: &AppHandle, texts: &[String], page: &str) -> CmdResult<(String, String, String)> {
     let http = &app.state::<Arc<TradeClient>>().http;
-    let text = text.trim();
+    let text = texts.first().map(|t| t.trim()).unwrap_or("");
     if discover::is_link(text) {
         return Ok((discover::resolve(http, text).await?, String::new(), text.to_string()));
     }
     if build_file::looks_like(text) {
-        let c = build_file::convert(app, http, text).await?;
+        let c = build_file::convert(app, http, texts, page).await?;
         return Ok((c.code, c.name, c.link));
     }
     pob::parse_code(text).map_err(|e| e.to_string())?;
     Ok((text.to_string(), String::new(), String::new()))
 }
 
-/// Metni kütüphaneye ekler; ad ve kaynak boşsa metnin kendisinden alınır.
-/// `page`: guide sayfasından gelen ad, metinde ad yoksa kullanılır.
-pub(crate) async fn import_text(app: &AppHandle, text: &str, name: &str, source: &str, page: &str) -> CmdResult<String> {
-    let (code, own_name, link) = to_code(app, text).await?;
+/// Metni kütüphaneye ekler; kaynak boşsa metnin kendisinden alınır.
+/// `page`: guide sayfasının verdiği ad. Ad sırası: elle verilen, yazarın
+/// notlardaki adı, guide sayfası / dosya adı, ascendancy.
+pub(crate) async fn import_text(app: &AppHandle, texts: &[String], name: &str, source: &str, page: &str) -> CmdResult<String> {
+    let (code, own_name, link) = to_code(app, texts, page).await?;
+    let authored = pob::parse_code(&code).map(|b| build_name::authored(&b).0).unwrap_or_default();
     let pick = |a: &str, b: &str| if a.trim().is_empty() { b.to_string() } else { a.to_string() };
-    let id = app.state::<build_library::Library>().add(&code, &pick(name, &pick(&own_name, page)), &pick(source, &link))?;
+    let id = app.state::<build_library::Library>().add(&code, &pick(name, &pick(&authored, &pick(&own_name, page))), &pick(source, &link))?;
     build_library::notify(app);
     Ok(id)
 }
 
 #[tauri::command]
 async fn pob_preview(app: AppHandle, code: String) -> CmdResult<build_library::Summary> {
-    let (code, _, _) = to_code(&app, &code).await?;
+    let (code, _, _) = to_code(&app, &[code], "").await?;
     pob::parse_code(&code).map(|b| build_library::Summary::of(&b)).map_err(|e| e.to_string())
 }
 
@@ -168,7 +170,7 @@ async fn discover_get(app: AppHandle, d: State<'_, discover::Discover>, trade: S
 #[tauri::command]
 async fn discover_save(app: AppHandle, d: State<'_, discover::Discover>, trade: State<'_, Arc<TradeClient>>, id: String) -> CmdResult<String> {
     let code = d.code(&app, &trade.http, &id).await?;
-    import_text(&app, &code, "", &format!("https://pob.codes/b/{id}"), "").await
+    import_text(&app, &[code], "", &format!("https://pob.codes/b/{id}"), "").await
 }
 
 /// Panoda bir PoB kodu varsa (kod, özet, kütüphanede var mı). Metin olmayan
@@ -197,7 +199,7 @@ fn library_list(lib: State<build_library::Library>) -> build_library::Listing {
 
 #[tauri::command]
 async fn library_add(app: AppHandle, code: String, name: Option<String>, source: Option<String>) -> CmdResult<String> {
-    import_text(&app, &code, name.as_deref().unwrap_or(""), source.as_deref().unwrap_or(""), "").await
+    import_text(&app, &[code], name.as_deref().unwrap_or(""), source.as_deref().unwrap_or(""), "").await
 }
 
 #[tauri::command]

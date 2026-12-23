@@ -141,7 +141,12 @@
   // birini seçince diğerleri de o aşamaya geçer
   function pickStage(title: string) {
     if (!build || !title) return;
-    const at = (l: { title: string }[]) => l.findIndex((s) => s.title === title);
+    // "Campaign · Level 1-30" adımı "Campaign" gem ve item set'ine karşılık gelir
+    const stage = (t: string) => t.split(" · ")[0];
+    const at = (l: { title: string }[]) => {
+      const i = l.findIndex((s) => s.title === title);
+      return i >= 0 ? i : l.findIndex((s) => s.title && stage(s.title) === stage(title));
+    };
     const [a, b, c] = [at(build.specs), at(build.skillSets), at(build.itemSets)];
     if (a >= 0) step = a;
     if (b >= 0) skillSet = b;

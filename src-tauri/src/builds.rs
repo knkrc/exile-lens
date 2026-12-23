@@ -80,12 +80,17 @@ pub fn open_guide(app: &AppHandle, url: &str, external: bool, side: bool) -> Res
 /// Rehber penceresindeki sayfanın başlığı: oradan eklenen build adını buradan alır
 static PAGE_TITLE: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 
+/// `.build` ya da (Mobalytics) varyantların `.build` dosyalarını taşıyan zip
 fn is_build_file(p: &std::path::Path) -> bool {
-    p.extension().is_some_and(|e| e.eq_ignore_ascii_case("build"))
+    p.extension().is_some_and(|e| e.eq_ignore_ascii_case("build") || e.eq_ignore_ascii_case("zip"))
 }
 
-/// Rehber penceresinde indirilen `.build` dosyası İndirilenler yerine geçici
-/// klasöre alınır ve kütüphaneye eklenir. Diğer indirmeler olduğu gibi sürer.
+/// Geçici klasöre alınan indirmenin İndirilenler'deki asıl yeri
+static WANTED: std::sync::Mutex<Vec<(std::path::PathBuf, std::path::PathBuf)>> = std::sync::Mutex::new(vec![]);
+
+/// Rehber penceresinde indirilen build dosyası İndirilenler yerine geçici
+/// klasöre alınır ve kütüphaneye eklenir. İçinden build çıkmayan zip
+/// İndirilenler'e taşınır; diğer indirmeler olduğu gibi sürer.
 fn on_download(win: tauri::Webview, ev: tauri::webview::DownloadEvent<'_>) -> bool {
     use tauri::webview::DownloadEvent;
     let tmp = std::env::temp_dir().join("exile-lens-builds");
@@ -93,18 +98,39 @@ fn on_download(win: tauri::Webview, ev: tauri::webview::DownloadEvent<'_>) -> bo
         DownloadEvent::Requested { destination, .. } if is_build_file(destination) => {
             if std::fs::create_dir_all(&tmp).is_ok() {
                 if let Some(n) = destination.file_name() {
-                    *destination = tmp.join(n);
+                    let to = tmp.join(n);
+                    WANTED.lock().unwrap().push((to.clone(), destination.clone()));
+                    *destination = to;
                 }
             }
         }
-        DownloadEvent::Finished { path: Some(path), success: true, .. } if is_build_file(&path) && path.starts_with(&tmp) => {
-            let small = std::fs::metadata(&path).is_ok_and(|m| m.len() < 4_000_000);
-            let text = small.then(|| std::fs::read_to_string(&path).ok()).flatten();
-            let _ = std::fs::remove_file(&path);
-            if let Some(text) = text {
-                let source = win.url().map(|u| u.to_string()).unwrap_or_default();
-                capture(win.app_handle().clone(), text, source);
+        DownloadEvent::Finished { path: Some(path), success, .. } if is_build_file(&path) && path.starts_with(&tmp) => {
+            let wanted = {
+                let mut w = WANTED.lock().unwrap();
+                w.iter().position(|(t, _)| *t == path).map(|i| w.swap_remove(i).1)
+            };
+            if !success {
+                let _ = std::fs::remove_file(&path);
+                return true;
             }
+            let small = std::fs::metadata(&path).is_ok_and(|m| m.len() < 4_000_000);
+            let bytes = small.then(|| std::fs::read(&path).ok()).flatten().unwrap_or_default();
+            let texts = match crate::build_file::unzip(&bytes) {
+                z if z.is_empty() => String::from_utf8(bytes).ok().filter(|t| crate::build_file::looks_like(t)).into_iter().collect(),
+                z => z,
+            };
+            if texts.is_empty() {
+                // Build değilmiş: kullanıcının beklediği yere koy
+                if let Some(to) = wanted.filter(|to| !to.exists()) {
+                    if std::fs::rename(&path, &to).is_err() && std::fs::copy(&path, &to).is_ok() {
+                        let _ = std::fs::remove_file(&path);
+                    }
+                }
+                return true;
+            }
+            let _ = std::fs::remove_file(&path);
+            let source = win.url().map(|u| u.to_string()).unwrap_or_default();
+            capture(win.app_handle().clone(), texts, source);
         }
         _ => {}
     }
@@ -142,7 +168,7 @@ fn watch_copies(app: AppHandle) {
                 && (crate::discover::is_link(t) || crate::build_file::looks_like(t) || crate::pob::parse_code(t).is_ok())
             {
                 let source = win.url().map(|u| u.to_string()).unwrap_or_default();
-                capture(app.clone(), t.to_string(), source);
+                capture(app.clone(), vec![t.to_string()], source);
             }
         }
         RUNNING.store(false, Ordering::SeqCst);
@@ -150,11 +176,11 @@ fn watch_copies(app: AppHandle) {
 }
 
 /// Build'i kütüphaneye ekler ve ana pencerede açtırır ("build-imported").
-fn capture(app: AppHandle, text: String, source: String) {
+fn capture(app: AppHandle, texts: Vec<String>, source: String) {
     use tauri::Emitter;
     let page = crate::build_name::from_page(&PAGE_TITLE.lock().unwrap(), &source);
     tauri::async_runtime::spawn(async move {
-        match crate::import_text(&app, &text, "", &source, &page).await {
+        match crate::import_text(&app, &texts, "", &source, &page).await {
             Ok(id) => {
                 let _ = app.emit("build-imported", id);
                 if let Some(main) = app.get_webview_window("main") {

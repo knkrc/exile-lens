@@ -44,6 +44,11 @@ fn calm(s: &str) -> String {
     words.join(" ")
 }
 
+/// "[1.0] Blood Mage Forever" -> "Blood Mage Forever"
+pub fn strip_version(s: &str) -> String {
+    trim(&VERSION.replace_all(s, "")).to_string()
+}
+
 fn cut(s: &str) -> String {
     s.chars().take(MAX).collect::<String>().trim().to_string()
 }
@@ -68,6 +73,10 @@ pub fn authored(b: &Build) -> (String, String) {
     let mut parts = SEP.split(&clean).map(trim).filter(|p| !p.is_empty());
     let Some(name) = parts.next() else { return none };
     let tagline = parts.collect::<Vec<_>>().join(" - ");
+    // "Titan - Slam" gibi satırda ilk parça zaten başlıkta yazan ascendancy
+    if [&b.ascendancy, &b.class_name].iter().any(|c| c.eq_ignore_ascii_case(name)) && !tagline.is_empty() {
+        return (cut(&calm(trim(&clean))), String::new());
+    }
     (cut(&calm(name)), cut(&calm(&tagline)))
 }
 
@@ -82,7 +91,7 @@ pub fn from_page(title: &str, url: &str) -> String {
         return String::new();
     }
     let t = SITE.replace(title, "");
-    cut(trim(&VERSION.replace_all(&t, "")))
+    cut(&strip_version(&t))
 }
 
 /// Öne çıkan skill'ler: en çok support'lananlar, PoB'de seçili olana hafif öncelik.
@@ -133,6 +142,7 @@ mod tests {
             named("BEFORE THEY CALL - Spark / Comet Spellslinger, Disciple of Varashta (PoE2 1.0)", "Disciple of Varashta", "Sorceress", "Spark"),
             s("Before They Call", "Spark / Comet Spellslinger, Disciple of Varashta")
         );
+        assert_eq!(named("Titan - Slam PoE2 1.0", "Titan", "Warrior", ""), s("Titan - Slam", ""));
         for bad in ["", "Price Breakdown:\nBow: 14D", "------- ITEMS ---------\nWeapon: 110 Divine", "Deadeye notes:", "This Deadeye needs a good bow.", "see https://x.y Deadeye"] {
             assert_eq!(named(bad, "Deadeye", "Ranger", "Gas Arrow"), s("", ""), "{bad}");
         }

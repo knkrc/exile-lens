@@ -20,7 +20,7 @@ Rust ([Tauri 2](https://tauri.app)) arka uç + Svelte 5 arayüz.
 | Kampanya rotası: Client.txt'den bölge takibi, 6 act + endgame rehberi, oyun üstü widget (Ctrl+Shift+R) | ✅ |
 | Popüler: poe.ninja ascendancy popülerliği, Mobalytics ve Maxroll tier list ve guide sayfaları uygulama içi pencerede (bu sitelerden veri çekilmez) | ✅ |
 | Keşfet: oyuncuların [pob.codes](https://pob.codes)'ta herkese açık paylaştığı gerçek build'ler; passive tree, gem, item ve notlarıyla uygulama içinde açılır | ✅ |
-| Guide penceresinden içe aktarma: Mobalytics, Maxroll gibi sitelerde kopyalanan PoB kodu ya da indirilen `.build` dosyası kütüphaneye kendiliğinden eklenir | ✅ |
+| Guide penceresinden içe aktarma: Mobalytics, Maxroll gibi sitelerde kopyalanan PoB kodu ya da indirilen build dosyası (`.build` ya da zip) kütüphaneye kendiliğinden eklenir; zip'teki varyantlar aynı build'in aşamaları olur | ✅ |
 | Build'lerim: PoB kodu, pob.codes / poe2db.tw bağlantısı ya da oyunun resmi `.build` biçimi (panodan otomatik fark eder); passive tree oyundaki görselleriyle (node ikonları, çerçeveler, bağlantılar, ascendancy) ve adımlar arası farkla, gem'ler ikonlarıyla, item'lar, yazarın notları; guide yan pencerede | ✅ |
 | Build takibi: karakter level'ına göre hedef tree adımı, level atlayınca oyun üstü widget'ta hatırlatma | ✅ |
 
@@ -74,7 +74,7 @@ src-tauri/src/
   ninja.rs                poe.ninja currency kurları
   pob.rs                  Path of Building kodu çözücü (base64 + zlib + XML)
   build_library.rs        İçe aktarılan build'lerin yerel kütüphanesi ve takip
-  build_file.rs           Oyunun resmi `.build` dosyasını PoB biçimine çevirir
+  build_file.rs           Oyunun resmi `.build` dosyasını (ve Mobalytics zip'ini) PoB biçimine çevirir
   discover.rs             Keşfet listesi ve paylaşım bağlantıları (pob.codes, poe2db.tw)
   build_name.rs           Build'in adı (yazarın notları, guide sayfası) ve öne çıkan skill'leri
   passive_tree.rs         PoE2 passive tree verisi (indirme, konum hesabı, önbellek)

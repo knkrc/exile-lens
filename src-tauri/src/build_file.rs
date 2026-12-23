@@ -2,6 +2,8 @@
 //! Mobalytics ve poe.ninja gibi siteler build'leri bu biçimde indirtiyor.
 //! Dosya PoB XML'ine çevrilip kütüphaneye kod olarak girer; böylece ağaç, gem,
 //! item ve not görünümü PoB build'leriyle aynı yoldan çalışır.
+//! Mobalytics guide'ın her varyantını (Campaign, Atlas, Endgame…) ayrı `.build`
+//! olarak tek zip'te verir; bunlar aynı build'in aşamaları olarak birleştirilir.
 //! Biçim: https://www.pathofexile.com/developer/docs/game
 
 use crate::pob;
@@ -13,6 +15,9 @@ use tauri::{AppHandle, Manager};
 const TREE_VERSION: &str = "1_0";
 /// Bundan fazla level adımı varsa yakın adımlar birleştirilir
 const MAX_STEPS: usize = 8;
+/// Tek zip'ten okunacak en çok dosya ve dosya başına boyut
+const MAX_FILES: usize = 24;
+const MAX_FILE: u64 = 4_000_000;
 
 #[derive(Deserialize)]
 struct File {
@@ -261,20 +266,37 @@ fn steps(levels: impl Iterator<Item = (u32, u32)>) -> Vec<(u32, u32)> {
     (0..cuts.len()).map(|i| (cuts[i], cuts.get(i + 1).map_or(100, |n| n - 1))).collect()
 }
 
-fn to_xml(f: &File, ids: &Ids, gem_name: &dyn Fn(&str) -> Option<String>) -> Result<String, String> {
-    let (class, asc) = f
-        .ascendancy
-        .as_deref()
-        .and_then(|a| {
+/// Guide varyantının adı: "Campaign Variant - [1.0] Blood Mage Fore" -> "Campaign Variant".
+/// Site adı 40 karakterde kestiği için guide başlığının baştan bir parçası aranır.
+fn variant_title(name: &str, page: &str) -> String {
+    let cuts: Vec<usize> = name.match_indices(" - ").map(|(i, _)| i).collect();
+    let is_page = |i: &usize| {
+        let rest = crate::build_name::strip_version(&name[i + 3..]);
+        !rest.is_empty() && page.starts_with(rest.as_str())
+    };
+    let end = cuts.iter().find(|i| is_page(i)).or(cuts.first()).copied().unwrap_or(name.len());
+    name[..end].trim().to_string()
+}
+
+/// `files`: (aşama adı, dosya); tek dosyada aşama adı boştur
+fn to_xml(name: &str, files: &[(String, File)], ids: &Ids, gem_name: &dyn Fn(&str) -> Option<String>) -> Result<String, String> {
+    let (class, asc) = files
+        .iter()
+        .filter_map(|(_, f)| f.ascendancy.as_deref())
+        .find_map(|a| {
             ids.ascendancies.get(a).cloned().or_else(|| ids.ascendancies.values().find(|(_, n)| n == a).cloned())
         })
         .unwrap_or_default();
-    let known: Vec<(u32, &str, &Entry)> = f
-        .passives
+    type Known<'a> = Vec<(u32, &'a str, &'a Entry)>;
+    let stages: Vec<(&str, &File, Known)> = files
         .iter()
-        .filter_map(|p| ids.nodes.get(p.id()).map(|(id, name)| (*id, name.as_str(), p)))
+        .map(|(title, f)| {
+            let known = f.passives.iter().filter_map(|p| ids.nodes.get(p.id()).map(|(id, n)| (*id, n.as_str(), p))).collect();
+            (title.as_str(), f, known)
+        })
+        .filter(|(_, f, known): &(_, _, Known)| !known.is_empty() || !f.skills.is_empty())
         .collect();
-    if known.is_empty() && f.skills.is_empty() {
+    if stages.is_empty() {
         return Err("not-a-code".into());
     }
 
@@ -284,103 +306,147 @@ fn to_xml(f: &File, ids: &Ids, gem_name: &dyn Fn(&str) -> Option<String>) -> Res
 
     // Her adımda o aralığın sonunda alınmış olması gereken node'lar
     x.push_str("<Tree>");
-    let st = steps(known.iter().map(|(_, _, p)| p.levels()));
-    for s in &st {
-        let mut nodes: Vec<u32> = [&class, &asc].iter().filter_map(|n| ids.starts.get(*n).copied()).collect();
-        nodes.extend(known.iter().filter(|(_, _, p)| p.levels().0 <= s.1 && p.levels().1 >= s.1).map(|n| n.0));
-        let title = if st.len() == 1 { "Passive tree".to_string() } else { format!("Level {}-{}", s.0, s.1) };
-        let nodes: Vec<String> = nodes.iter().map(u32::to_string).collect();
-        let _ = write!(x, r#"<Spec title="{title}" treeVersion="{TREE_VERSION}" nodes="{}"/>"#, nodes.join(","));
+    for (stage, _, known) in &stages {
+        let st = steps(known.iter().map(|(_, _, p)| p.levels()));
+        for s in &st {
+            let mut nodes: Vec<u32> = [&class, &asc].iter().filter_map(|n| ids.starts.get(*n).copied()).collect();
+            nodes.extend(known.iter().filter(|(_, _, p)| p.levels().0 <= s.1 && p.levels().1 >= s.1).map(|n| n.0));
+            // Arayüz " · " öncesine bakıp gem ve item'ları aynı aşamaya geçirir
+            let title = match (stage.is_empty(), st.len()) {
+                (true, 1) => "Passive tree".to_string(),
+                (true, _) => format!("Level {}-{}", s.0, s.1),
+                (false, 1) => stage.to_string(),
+                (false, _) => format!("{stage} · Level {}-{}", s.0, s.1),
+            };
+            let nodes: Vec<String> = nodes.iter().map(u32::to_string).collect();
+            let _ = write!(x, r#"<Spec title="{}" treeVersion="{TREE_VERSION}" nodes="{}"/>"#, esc(&title), nodes.join(","));
+        }
     }
     x.push_str("</Tree>");
 
-    let name = |id: &str| {
+    let gem = |id: &str| {
         gem_name(id).unwrap_or_else(|| {
             let s = id.rsplit('/').next().unwrap_or(id);
             s.trim_start_matches("SkillGem").trim_start_matches("SupportGem").to_string()
         })
     };
-    let mut tips = String::new();
-    x.push_str(r#"<Skills activeSkillSet="1"><SkillSet id="1">"#);
-    for s in &f.skills {
-        let label = if s.levels() == (0, 100) { String::new() } else { range_label(s.levels()) };
-        let _ = write!(x, r#"<Skill enabled="true" label="{label}">"#);
-        for g in std::iter::once(s).chain(s.supports()) {
-            let _ = write!(x, r#"<Gem nameSpec="{}" gemId="{}" enabled="true"/>"#, esc(&name(g.id())), esc(g.id()));
-            if let Some(t) = g.text() {
-                let _ = writeln!(tips, "^xE8C547{}\n^7{}\n", name(g.id()), plain(t));
+    x.push_str(r#"<Skills activeSkillSet="1">"#);
+    for (i, (stage, f, _)) in stages.iter().enumerate() {
+        let _ = write!(x, r#"<SkillSet id="{}" title="{}">"#, i + 1, esc(stage));
+        for s in &f.skills {
+            let label = if s.levels() == (0, 100) { String::new() } else { range_label(s.levels()) };
+            let _ = write!(x, r#"<Skill enabled="true" label="{label}">"#);
+            for g in std::iter::once(s).chain(s.supports()) {
+                let _ = write!(x, r#"<Gem nameSpec="{}" gemId="{}" enabled="true"/>"#, esc(&gem(g.id())), esc(g.id()));
             }
+            x.push_str("</Skill>");
         }
-        x.push_str("</Skill>");
+        x.push_str("</SkillSet>");
     }
-    x.push_str("</SkillSet></Skills>");
+    x.push_str("</Skills>");
 
     // Yuva önerileri: gerçek item değil; HINT nadirliği trade araması göstermez
-    let mut set = String::new();
-    let mut used: HashMap<String, u32> = HashMap::new();
+    let mut sets = String::new();
+    let mut id = 0;
     x.push_str(r#"<Items activeItemSet="1">"#);
-    for (i, s) in f.inventory_slots.iter().enumerate() {
-        let id = i + 1;
-        let mut slot = slot_name(&s.inventory_id, s.slot_x);
-        let lv = Interval::bounds(s.level_interval);
-        if lv != (0, 100) {
-            let _ = write!(slot, " · {}", range_label(lv));
+    for (i, (stage, f, _)) in stages.iter().enumerate() {
+        let _ = write!(sets, r#"<ItemSet id="{}" title="{}">"#, i + 1, esc(stage));
+        let mut used: HashMap<String, u32> = HashMap::new();
+        for s in &f.inventory_slots {
+            id += 1;
+            let mut slot = slot_name(&s.inventory_id, s.slot_x);
+            let lv = Interval::bounds(s.level_interval);
+            if lv != (0, 100) {
+                let _ = write!(slot, " · {}", range_label(lv));
+            }
+            let n = used.entry(slot.clone()).or_default();
+            *n += 1;
+            if *n > 1 {
+                let _ = write!(slot, " ({n})");
+            }
+            let tip = plain(s.additional_text.as_deref().unwrap_or(""));
+            let mut lines: Vec<&str> = tip
+                .lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty() && !l.chars().all(|c| "-=_".contains(c)))
+                .collect();
+            let title = match s.unique_name.as_deref() {
+                Some(u) => u.to_string(),
+                None if lines.is_empty() => continue,
+                None => lines.remove(0).to_string(),
+            };
+            let _ = write!(
+                x,
+                "<Item id=\"{id}\">Rarity: HINT\n{}\n{}\nImplicits: 0\n{}</Item>",
+                esc(&title),
+                if s.unique_name.is_some() { "Unique" } else { "-" },
+                esc(&lines.join("\n"))
+            );
+            let _ = write!(sets, r#"<Slot name="{}" itemId="{id}"/>"#, esc(&slot));
         }
-        let n = used.entry(slot.clone()).or_default();
-        *n += 1;
-        if *n > 1 {
-            let _ = write!(slot, " ({n})");
-        }
-        let tip = plain(s.additional_text.as_deref().unwrap_or(""));
-        let mut lines: Vec<&str> = tip
-            .lines()
-            .map(str::trim)
-            .filter(|l| !l.is_empty() && !l.chars().all(|c| "-=_".contains(c)))
-            .collect();
-        let title = match s.unique_name.as_deref() {
-            Some(u) => u.to_string(),
-            None if lines.is_empty() => continue,
-            None => lines.remove(0).to_string(),
-        };
-        let _ = write!(
-            x,
-            "<Item id=\"{id}\">Rarity: HINT\n{}\n{}\nImplicits: 0\n{}</Item>",
-            esc(&title),
-            if s.unique_name.is_some() { "Unique" } else { "-" },
-            esc(&lines.join("\n"))
-        );
-        let _ = write!(set, r#"<Slot name="{}" itemId="{id}"/>"#, esc(&slot));
+        sets.push_str("</ItemSet>");
     }
-    let _ = write!(x, r#"<ItemSet id="1">{set}</ItemSet></Items>"#);
+    let _ = write!(x, "{sets}</Items>");
 
     let mut notes = String::new();
-    if let Some(a) = f.author.as_deref().filter(|a| !a.trim().is_empty()) {
-        let _ = writeln!(notes, "^xE8C547{}\n^8by {}\n", f.name, a.trim());
+    if let Some(a) = files.iter().filter_map(|(_, f)| f.author.as_deref()).find(|a| !a.trim().is_empty()) {
+        let _ = writeln!(notes, "^xE8C547{name}\n^8by {}\n", a.trim());
     }
-    if let Some(d) = f.description.as_deref().filter(|d| !d.trim().is_empty()) {
-        let _ = writeln!(notes, "^7{}\n", plain(d));
-    }
-    notes.push_str(&tips);
-    // Aynı uyarı onlarca attribute node'unda tekrarlanabiliyor: metne göre topla
-    let mut by_text: Vec<(String, Vec<&str>)> = vec![];
-    for (_, n, p) in &known {
-        if let Some(t) = p.text().map(plain) {
-            match by_text.iter_mut().find(|(k, _)| *k == t) {
-                Some((_, v)) if v.contains(n) => {}
-                Some((_, v)) => v.push(n),
-                None => by_text.push((t, vec![n])),
+    // Varyantlar çoğu ipucunu paylaşır: aynı not bir kez yazılır
+    let mut seen: std::collections::HashSet<String> = Default::default();
+    for (stage, f, known) in &stages {
+        let mut tips: Vec<String> = vec![];
+        if let Some(d) = f.description.as_deref().filter(|d| !d.trim().is_empty()) {
+            tips.push(format!("^7{}\n", plain(d)));
+        }
+        for g in f.skills.iter().flat_map(|s| std::iter::once(s).chain(s.supports())) {
+            if let Some(t) = g.text() {
+                tips.push(format!("^xE8C547{}\n^7{}\n", gem(g.id()), plain(t)));
             }
         }
-    }
-    for (t, n) in by_text {
-        let _ = writeln!(notes, "^xE8C547{}\n^7{t}\n", n.join(", "));
+        // Aynı uyarı onlarca attribute node'unda tekrarlanabiliyor: metne göre topla
+        let mut by_text: Vec<(String, Vec<&str>)> = vec![];
+        for (_, n, p) in known {
+            if let Some(t) = p.text().map(plain) {
+                match by_text.iter_mut().find(|(k, _)| *k == t) {
+                    Some((_, v)) if v.contains(n) => {}
+                    Some((_, v)) => v.push(n),
+                    None => by_text.push((t, vec![n])),
+                }
+            }
+        }
+        tips.extend(by_text.into_iter().map(|(t, n)| format!("^xE8C547{}\n^7{t}\n", n.join(", "))));
+        tips.retain(|t| seen.insert(t.clone()));
+        if !stage.is_empty() && !tips.is_empty() {
+            let _ = writeln!(notes, "^xC9A65E{stage}\n");
+        }
+        for t in tips {
+            let _ = writeln!(notes, "{t}");
+        }
     }
     let _ = write!(x, "<Notes>{}</Notes></PathOfBuilding2>", esc(notes.trim()));
     Ok(x)
 }
 
 pub fn looks_like(s: &str) -> bool {
-    s.trim_start().starts_with('{') && (s.contains("\"passives\"") || s.contains("\"skills\""))
+    s.trim_start_matches('\u{feff}').trim_start().starts_with('{') && (s.contains("\"passives\"") || s.contains("\"skills\""))
+}
+
+/// Zip içindeki `.build` dosyaları (arşivdeki sırayla). Zip değilse ya da
+/// içinde build yoksa boş döner.
+pub fn unzip(bytes: &[u8]) -> Vec<String> {
+    use std::io::Read;
+    let Ok(mut z) = zip::ZipArchive::new(std::io::Cursor::new(bytes)) else { return vec![] };
+    let mut out = vec![];
+    for i in 0..z.len().min(MAX_FILES) {
+        let Ok(e) = z.by_index(i) else { continue };
+        let mut s = String::new();
+        // Açılmış boyut sınırlı: bozuk ya da kötü niyetli arşiv belleği doldurmasın
+        if e.is_file() && e.take(MAX_FILE).read_to_string(&mut s).is_ok() && looks_like(&s) {
+            out.push(s);
+        }
+    }
+    out
 }
 
 pub struct Converted {
@@ -389,12 +455,38 @@ pub struct Converted {
     pub link: String,
 }
 
-pub async fn convert(app: &AppHandle, http: &reqwest::Client, json: &str) -> Result<Converted, String> {
-    let f: File = serde_json::from_str(json.trim_start_matches('\u{feff}')).map_err(|_| "not-a-code".to_string())?;
+/// Dosyaları okur; (build adı, aşamalar). `page`: indirildiği guide'ın adı.
+fn read(jsons: &[String], page: &str) -> Result<(String, Vec<(String, File)>), String> {
+    let mut files: Vec<File> =
+        jsons.iter().filter_map(|j| serde_json::from_str(j.trim_start_matches('\u{feff}')).ok()).collect();
+    let first = files.first().ok_or("not-a-code")?.name.clone();
+    if files.len() == 1 {
+        let name = if page.is_empty() { first } else { page.to_string() };
+        return Ok((name, vec![(String::new(), files.remove(0))]));
+    }
+    let name = match (page.is_empty(), first.split_once(" - ")) {
+        (false, _) => page.to_string(),
+        (true, Some((_, rest))) => crate::build_name::strip_version(rest),
+        (true, None) => first,
+    };
+    let mut out: Vec<(String, File)> = vec![];
+    for (i, f) in files.into_iter().enumerate() {
+        let mut title = variant_title(&f.name, page);
+        if title.is_empty() || out.iter().any(|(t, _)| *t == title) {
+            title = format!("{title} {}", i + 1).trim().to_string();
+        }
+        out.push((title, f));
+    }
+    Ok((name, out))
+}
+
+pub async fn convert(app: &AppHandle, http: &reqwest::Client, jsons: &[String], page: &str) -> Result<Converted, String> {
+    let (name, files) = read(jsons, page)?;
     let ids = ids(app, http).await?;
     let gems = crate::tree_art::gem_index(app).await.ok();
-    let xml = to_xml(&f, &ids, &|id| gems.as_ref().and_then(|g| g.name_of(id)))?;
-    Ok(Converted { code: pob::encode(&xml), name: f.name, link: f.link.unwrap_or_default() })
+    let xml = to_xml(&name, &files, &ids, &|id| gems.as_ref().and_then(|g| g.name_of(id)))?;
+    let link = files.into_iter().find_map(|(_, f)| f.link).unwrap_or_default();
+    Ok(Converted { code: pob::encode(&xml), name, link })
 }
 
 #[cfg(test)]
@@ -409,9 +501,52 @@ mod tests {
       "classes":[{"name":"Warrior","ascendancies":[{"id":"Titan","internalId":"Warrior1","name":"Titan"}]}]}"#;
 
     fn build(json: &str) -> pob::Build {
-        let f: File = serde_json::from_str(json).unwrap();
-        let xml = to_xml(&f, &parse_ids(TREE).unwrap(), &|id| id.ends_with("Earthquake").then(|| "Earthquake".into())).unwrap();
-        pob::parse_code(&pob::encode(&xml)).unwrap()
+        builds(&[json.to_string()], "").1
+    }
+
+    fn builds(jsons: &[String], page: &str) -> (String, pob::Build) {
+        let (name, files) = read(jsons, page).unwrap();
+        let gem = |id: &str| id.ends_with("Earthquake").then(|| "Earthquake".into());
+        let xml = to_xml(&name, &files, &parse_ids(TREE).unwrap(), &gem).unwrap();
+        (name, pob::parse_code(&pob::encode(&xml)).unwrap())
+    }
+
+    /// Mobalytics: guide'ın her varyantı zip'te ayrı dosya, adlar 40 karakterde kesik
+    #[test]
+    fn zipped_variants_become_stages() {
+        use std::io::Write;
+        let file = |name: &str, node: &str, skill: &str| {
+            format!(
+                r#"{{"name":"{name}","author":"A","ascendancy":"Warrior1","passives":["melee17",{{"id":"{node}"}}],
+                "skills":[{{"id":"Metadata/Items/Gem/SkillGem{skill}","additional_text":"same tip"}}],
+                "inventory_slots":[{{"inventory_id":"Weapon1","additional_text":"{skill} Mace"}}]}}"#
+            )
+        };
+        let mut w = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+        let opt = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        for (n, body) in [
+            ("a.build", file("Campaign Variant - [1.0] Titan Forever -", "melee17", "Earthquake")),
+            ("readme.txt", "merhaba".into()),
+            ("b.build", file("Act 1 - 3 - [1.0] Titan For", "strength17", "Earthquake")),
+        ] {
+            w.start_file(n, opt).unwrap();
+            w.write_all(body.as_bytes()).unwrap();
+        }
+        let files = unzip(&w.finish().unwrap().into_inner());
+        assert_eq!(files.len(), 2);
+        let (name, b) = builds(&files, "Titan Forever - Seasonal Guide");
+        assert_eq!(name, "Titan Forever - Seasonal Guide");
+        let titles = ["Campaign Variant", "Act 1 - 3"];
+        assert_eq!(b.specs.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(), titles);
+        assert_eq!(b.skill_sets.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(), titles);
+        assert_eq!(b.item_sets.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(), titles);
+        assert!(b.specs[1].nodes.contains(&3) && !b.specs[0].nodes.contains(&3));
+        // Her aşamanın item'ı kendi setinde
+        assert_eq!((b.item_sets[0].slots[0].1, b.item_sets[1].slots[0].1), (1, 2));
+        assert_eq!(b.notes.matches("same tip").count(), 1, "ortak ipucu bir kez yazılır");
+        assert_eq!(crate::build_name::authored(&b), ("Titan Forever".into(), "Seasonal Guide".into()));
+        assert_eq!(builds(&files, "").0, "Titan Forever");
+        assert!(unzip(b"PK degil").is_empty());
     }
 
     #[test]
@@ -450,11 +585,23 @@ mod tests {
     #[test]
     #[ignore]
     fn real_build_file() {
-        let rd = |k: &str| std::fs::read_to_string(std::env::var(k).unwrap()).unwrap();
-        let f: File = serde_json::from_str(&rd("EL_BUILD")).unwrap();
-        let xml = to_xml(&f, &parse_ids(&rd("EL_TREE")).unwrap(), &|_| None).unwrap();
-        let b = pob::parse_code(&pob::encode(&xml)).unwrap();
-        println!("{} {} spec {:?} gem {:?} item {}\n{}", b.class_name, b.ascendancy, b.specs.iter().map(|s| s.nodes.len()).collect::<Vec<_>>(), b.skill_sets[0].groups.iter().map(|g| g.gems.len()).collect::<Vec<_>>(), b.items.len(), b.notes);
-        assert_eq!(b.specs[0].nodes.len(), f.passives.len() + 2);
+        let rd = |k: &str| std::fs::read(std::env::var(k).unwrap()).unwrap();
+        let bytes = rd("EL_BUILD");
+        let jsons = match unzip(&bytes) {
+            z if z.is_empty() => vec![String::from_utf8(bytes).unwrap()],
+            z => z,
+        };
+        let (name, files) = read(&jsons, &std::env::var("EL_PAGE").unwrap_or_default()).unwrap();
+        let ids = parse_ids(&String::from_utf8(rd("EL_TREE")).unwrap()).unwrap();
+        let b = pob::parse_code(&pob::encode(&to_xml(&name, &files, &ids, &|_| None).unwrap())).unwrap();
+        println!("{name:?} {} {} {:?}", b.class_name, b.ascendancy, crate::build_name::authored(&b));
+        for (i, s) in b.specs.iter().enumerate() {
+            println!("  {} {} node", s.title, s.nodes.len());
+            assert!(files.len() == 1 || s.nodes.len() == files[i].1.passives.len() + 2);
+        }
+        for (g, i) in b.skill_sets.iter().zip(&b.item_sets) {
+            println!("  {} {} gem grubu, {} item", g.title, g.groups.len(), i.slots.len());
+        }
+        println!("{}", b.notes);
     }
 }
